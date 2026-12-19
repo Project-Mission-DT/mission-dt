@@ -10,10 +10,16 @@ Twin for Hybrid Fleets of Physical and Virtual Unmanned Vehicles"* (SBESC
 every run, and the scripts that compute the values of the tables and figures
 of the paper.
 
-**Paper version.** The code and data of the SBESC 2026 paper are fixed at
-tag [`v1.0-sbesc2026`](https://github.com/Project-Mission-DT/mission-dt/tree/v1.0-sbesc2026)
-([release](https://github.com/Project-Mission-DT/mission-dt/releases/tag/v1.0-sbesc2026)).
-The `main` branch continues the project after that version.
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25419446.svg)](https://doi.org/10.5281/zenodo.25419446)
+
+**Versions.** Each paper has a frozen version with its own DOI; the `main` branch continues the project.
+
+| Version | Code | DOI | State |
+| --- | --- | --- | --- |
+| Paper 1 (SBESC 2026) | [`v1.0.1-sbesc2026`](https://github.com/Project-Mission-DT/mission-dt/tree/v1.0.1-sbesc2026) | [10.5281/zenodo.25419447](https://doi.org/10.5281/zenodo.25419447) | Frozen |
+| Paper 2 (journal) | `main` | added at submission | In progress |
+
+All versions: [10.5281/zenodo.25419446](https://doi.org/10.5281/zenodo.25419446). The original paper tag [`v1.0-sbesc2026`](https://github.com/Project-Mission-DT/mission-dt/tree/v1.0-sbesc2026) holds the same code with the earlier script names.
 
 ## Contents
 1. [Model](#model)
