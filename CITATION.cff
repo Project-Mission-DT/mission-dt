@@ -1,0 +1,52 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below and the paper in preferred-citation."
+title: "Mission-DT"
+abstract: "Mission-level digital twin for hybrid fleets of physical and virtual unmanned vehicles."
+type: software
+authors:
+  - family-names: "Novo Mór"
+    given-names: "Filipo"
+    affiliation: "Pontifical Catholic University of Rio Grande do Sul (PUCRS)"
+    orcid: "https://orcid.org/0000-0003-3979-4138"
+  - family-names: "Dhein Silva"
+    given-names: "Cássio Jones"
+    affiliation: "Pontifical Catholic University of Rio Grande do Sul (PUCRS)"
+    orcid: "https://orcid.org/0000-0001-6803-5638"
+  - family-names: "Domingues"
+    given-names: "Anderson"
+    affiliation: "Pontifical Catholic University of Rio Grande do Sul (PUCRS)"
+    orcid: "https://orcid.org/0000-0002-1767-3370"
+  - family-names: "Marcon"
+    given-names: "César Augusto Missio"
+    affiliation: "Pontifical Catholic University of Rio Grande do Sul (PUCRS)"
+    orcid: "https://orcid.org/0000-0002-7811-7896"
+  - family-names: "Webber dos Santos"
+    given-names: "Thais Christina"
+    affiliation: "Aston University"
+    orcid: "https://orcid.org/0000-0002-8091-6021"
+repository-code: "https://github.com/Project-Mission-DT/mission-dt"
+license: MIT
+version: "1.0.1-sbesc2026"
+date-released: "2026-12-19"
+preferred-citation:
+  type: conference-paper
+  title: "A Mission-Level Digital Twin for Hybrid Fleets of Physical and Virtual Unmanned Vehicles"
+  authors:
+    - family-names: "Novo Mór"
+      given-names: "Filipo"
+      orcid: "https://orcid.org/0000-0003-3979-4138"
+    - family-names: "Dhein Silva"
+      given-names: "Cássio Jones"
+      orcid: "https://orcid.org/0000-0001-6803-5638"
+    - family-names: "Domingues"
+      given-names: "Anderson"
+      orcid: "https://orcid.org/0000-0002-1767-3370"
+    - family-names: "Marcon"
+      given-names: "César Augusto Missio"
+      orcid: "https://orcid.org/0000-0002-7811-7896"
+    - family-names: "Webber dos Santos"
+      given-names: "Thais Christina"
+      orcid: "https://orcid.org/0000-0002-8091-6021"
+  conference:
+    name: "Brazilian Symposium on Computing Systems Engineering (SBESC 2026)"
+  year: 2026
