@@ -26,6 +26,7 @@ authors:
     orcid: "https://orcid.org/0000-0002-8091-6021"
 repository-code: "https://github.com/Project-Mission-DT/mission-dt"
 license: MIT
+doi: "10.5281/zenodo.25419446"
 version: "1.0.1-sbesc2026"
 date-released: "2026-12-19"
 preferred-citation:
