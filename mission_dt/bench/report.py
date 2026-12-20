@@ -13,6 +13,7 @@ baseline sessions, against the prediction interval for one new session
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -319,21 +320,28 @@ def _session_medians(
     return values
 
 
-def check_baseline(
+#: Default level of the prediction interval of the regression check. A
+#: session tests about a hundred metrics, so 95 % would flag several of them
+#: by chance in most sessions (ADR 0004).
+DEFAULT_LEVEL = 0.99
+
+
+def baseline_deviations(
     run_dir: Path,
     baseline: Path | Sequence[Path],
     tolerance: float = 0.2,
-    level: float = 0.95,
-) -> list[str]:
-    """Compare the medians of a run with baseline runs of its experiment.
+    level: float = DEFAULT_LEVEL,
+) -> list[tuple[tuple[str, str, str], str]]:
+    """Return the metrics of a run that are worse than its baseline.
 
-    ``baseline`` names run directories or folders that hold them (see
-    ``find_runs``); a folder search leaves the run itself out. Only
-    metrics with a direction (lower or higher is better) are checked,
-    and a worsening smaller than the metric's ``floor`` never counts.
+    Each entry is ``(key, message)`` with ``key`` = (configuration, method,
+    metric). ``baseline`` names run directories or folders that hold them
+    (see ``find_runs``); a folder search leaves the run itself out. Only
+    metrics with a direction (lower or higher is better) are checked, and
+    a worsening smaller than the metric's ``floor`` never counts.
 
-    With two or more baseline sessions, the run fails on a metric when its
-    median is worse than the mean of the session medians by more than the
+    With two or more baseline sessions, a metric deviates when its median
+    is worse than the mean of the session medians by more than the
     half-width of the prediction interval for one new session at
     ``level``. With a single baseline run, the allowed worsening is
     ``tolerance`` times the baseline median.
@@ -351,7 +359,7 @@ def check_baseline(
         raise ValueError(f"no baseline run of {current['experiment']} found")
     spec = spec_of(load_run(run_dir)[0])
     base = _session_medians(runs)
-    failures = []
+    deviations = []
     for s in current["summaries"]:
         metric: Metric = spec.metric(s["metric"])
         key = (config_key(s["config"]), s["method"], s["metric"])
@@ -373,11 +381,74 @@ def check_baseline(
         else:
             worse = v < spread.mean - allowed
         if worse:
-            failures.append(
-                f"{key[0]} {key[1]} {key[2]}: median {v:g} against "
-                f"baseline {spread.mean:g} ({rule})"
+            deviations.append(
+                (
+                    key,
+                    f"{key[0]} {key[1]} {key[2]}: median {v:g} against "
+                    f"baseline {spread.mean:g} ({rule})",
+                )
             )
-    return failures
+    return deviations
+
+
+def check_baseline(
+    run_dir: Path,
+    baseline: Path | Sequence[Path],
+    tolerance: float = 0.2,
+    level: float = DEFAULT_LEVEL,
+) -> list[str]:
+    """Return the messages of ``baseline_deviations`` for one run."""
+    return [
+        message
+        for _, message in baseline_deviations(
+            run_dir, baseline, tolerance, level
+        )
+    ]
+
+
+def confirm_deviations(
+    run_dir: Path,
+    confirm_dir: Path,
+    baseline: Path | Sequence[Path],
+    tolerance: float = 0.2,
+    level: float = DEFAULT_LEVEL,
+) -> tuple[list[str], list[str]]:
+    """Split the deviations of a run into confirmed and unconfirmed.
+
+    ``confirm_dir`` is a second session of the same experiment and the same
+    code commit. A deviation is confirmed when the second session deviates
+    on the same configuration, method and metric (ADR 0004); a regression
+    is a confirmed deviation. Returns ``(confirmed, unconfirmed)`` messages
+    of the first run.
+    """
+    first = load_run(run_dir)[0]
+    second = load_run(confirm_dir)[0]
+    if first.get("experiment") != second.get("experiment"):
+        raise ValueError("the confirmation run is of another experiment")
+    commit = (first.get("code") or {}).get("commit")
+    if commit is None or commit != (second.get("code") or {}).get("commit"):
+        raise ValueError("the confirmation run is of another code commit")
+    if Path(run_dir).resolve() == Path(confirm_dir).resolve():
+        raise ValueError("the confirmation run must be another session")
+    exclude = [run_dir, confirm_dir]
+    paths = [baseline] if isinstance(baseline, (str, Path)) else baseline
+    runs = [
+        r
+        for r in find_runs(
+            [Path(p) for p in paths], experiment=first.get("experiment")
+        )
+        if r not in {Path(e).resolve() for e in exclude}
+    ]
+    if not runs:
+        raise ValueError("no baseline run found")
+    a = baseline_deviations(run_dir, runs, tolerance, level)
+    b = {
+        key
+        for key, _ in baseline_deviations(confirm_dir, runs, tolerance, level)
+    }
+    confirmed = [message for key, message in a if key in b]
+    unconfirmed = [message for key, message in a if key not in b]
+    return confirmed, unconfirmed
 
 
 def package_differences(
@@ -419,13 +490,30 @@ def package_differences(
     return notes
 
 
+def _portable_path(path: Path, relative_to: Path | None) -> str:
+    """Return a path without the machine's folders: relative, with ``/``."""
+    path = Path(path).resolve()
+    if relative_to is not None:
+        try:
+            return Path(
+                os.path.relpath(path, Path(relative_to).resolve())
+            ).as_posix()
+        except ValueError:  # another drive on Windows
+            pass
+    return "/".join(path.parts[-3:])
+
+
 def session_summary(
-    run_dirs: Sequence[Path], level: float = 0.95
+    run_dirs: Sequence[Path],
+    level: float = DEFAULT_LEVEL,
+    relative_to: Path | None = None,
 ) -> dict[str, Any]:
     """Describe how each metric varies over the sessions of one experiment.
 
     Each run directory is one session; its value for a configuration,
-    method and metric is the median of its included trials.
+    method and metric is the median of its included trials. Run
+    directories are recorded relative to ``relative_to`` (by default by
+    their last three parts), so the summary holds no absolute path.
     """
     if not run_dirs:
         raise ValueError("no sessions")
@@ -440,7 +528,7 @@ def session_summary(
             raise ValueError("the sessions belong to different experiments")
         sessions.append(
             {
-                "run_dir": str(run_dir),
+                "run_dir": _portable_path(run_dir, relative_to),
                 "run_id": report["run_id"],
                 "created_utc": manifest.get("created_utc"),
                 "commit": (manifest.get("code") or {}).get("commit"),
@@ -531,7 +619,7 @@ def render_sessions_markdown(summary: Mapping[str, Any]) -> str:
 
 
 def write_session_summaries(
-    paths: Sequence[Path], out_dir: Path, level: float = 0.95
+    paths: Sequence[Path], out_dir: Path, level: float = DEFAULT_LEVEL
 ) -> list[Path]:
     """Write ``sessions-<experiment>.md`` and ``.json`` for each experiment.
 
@@ -546,7 +634,7 @@ def write_session_summaries(
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for experiment, runs in sorted(by_experiment.items()):
-        summary = session_summary(runs, level)
+        summary = session_summary(runs, level, relative_to=out_dir)
         md = out_dir / f"sessions-{experiment}.md"
         md.write_text(render_sessions_markdown(summary), encoding="utf-8")
         (out_dir / f"sessions-{experiment}.json").write_text(

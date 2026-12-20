@@ -181,8 +181,8 @@ def make_sessions(tmp_path: Path) -> Path:
 
 def test_check_baseline_against_sessions(tmp_path: Path) -> None:
     batch = make_sessions(tmp_path)
-    # The session medians of err differ by the shifts (sd 0.79); the 95 %
-    # prediction half-width for one new session is about 2.4.
+    # The session medians of err differ by the shifts (sd 0.79); the 99 %
+    # prediction half-width for one new session is about 4.0.
     close = make_run(tmp_path, "close", shift=0.8)
     assert rep.check_baseline(close, [batch]) == []
     worse = make_run(tmp_path, "worse", shift=5.0)
@@ -258,8 +258,11 @@ def test_session_summary(tmp_path: Path) -> None:
     )
     assert row["mean"] == pytest.approx(13.0)
     assert row["half_width"] == pytest.approx(
-        stats.session_spread([13.0 + s for s in SESSION_SHIFTS]).half_width
+        stats.session_spread(
+            [13.0 + s for s in SESSION_SHIFTS], rep.DEFAULT_LEVEL
+        ).half_width
     )
+    assert all(not s["run_dir"].startswith("/") for s in summary["sessions"])
     written = rep.write_session_summaries([batch], tmp_path / "out")
     assert [w.name for w in written] == ["sessions-T.md"]
     md = written[0].read_text(encoding="utf-8")
@@ -267,5 +270,36 @@ def test_session_summary(tmp_path: Path) -> None:
     assert "| n=1 | a | err (m) | 5 |" in md
     data = json.loads((tmp_path / "out" / "sessions-T.json").read_text())
     assert data["k"] == 5
+    # Paths relative to the summary's folder: no machine folders.
+    assert str(tmp_path) not in json.dumps(data)
+    assert data["sessions"][0]["run_dir"] == "../batch/s01/T/run"
     with pytest.raises(ValueError, match="no sessions"):
         rep.session_summary([])
+
+
+def test_confirm_deviations(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    worse_a = make_run(tmp_path, "worse_a", shift=5.0)
+    worse_b = make_run(tmp_path, "worse_b", shift=6.0)
+    fine = make_run(tmp_path, "fine", shift=0.2)
+    confirmed, unconfirmed = rep.confirm_deviations(worse_a, worse_b, [batch])
+    assert confirmed
+    assert unconfirmed == []
+    confirmed, unconfirmed = rep.confirm_deviations(worse_a, fine, [batch])
+    assert confirmed == []
+    assert unconfirmed
+    assert rep.confirm_deviations(fine, worse_a, [batch]) == ([], [])
+
+
+def test_confirm_deviations_needs_the_same_code(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    a = make_run(tmp_path, "a", shift=5.0)
+    b = make_run(tmp_path, "b", shift=5.0)
+    with pytest.raises(ValueError, match="another session"):
+        rep.confirm_deviations(a, a, [batch])
+    path = b / runner.MANIFEST
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["code"] = {"commit": "0000000", "dirty": False}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="code commit"):
+        rep.confirm_deviations(a, b, [batch])

@@ -28,7 +28,7 @@ rules = [
     "Unit of analysis: one trial (one 30 s run of the core process).",
     "The agents of E4 run in a second process and are not seeded; the metrics measure the core process only.",
     "Pass: overruns = 0 in every trial.",
-    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 95% prediction bound of one new session, and never counts below its floor.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
 ]
 
 [[metrics]]

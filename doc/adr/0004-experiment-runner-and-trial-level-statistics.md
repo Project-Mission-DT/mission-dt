@@ -50,18 +50,25 @@ unseeded, so no trial could be repeated exactly.
   unit of analysis; across time, the session is: each session is
   summarised by the median of its trials.
 - **Baseline and regression check:** the baseline of an experiment is a
-  batch of K = 10 sessions run in one night. A new session counts as a
-  regression on a directed metric when its median is worse than the mean
-  of the baseline session medians by more than the half-width of the 95%
-  prediction interval for one new session,
-  t(0.975, K - 1) · sd · sqrt(1 + 1/K), and by more than the metric's
-  floor. Floors are declared in the specifications (X0: 1 ms for times,
-  1 percentage point for CPU, 1 MiB for memory, 0.05 m for position,
-  0.5 degrees for heading). Against a single baseline run, the check
-  falls back to a 20% relative tolerance with the same floors. The same
-  method serves later experiments: their baselines are session batches
-  too, and comparisons of methods inside one package stay paired within
-  each session.
+  batch of sessions (X0: K = 10, run in one night; until it exists, the
+  five-session test batch of Dec 20, 2026). A metric of a new session
+  deviates when its median is worse than the mean of the baseline session
+  medians by more than the half-width of the 99% prediction interval for
+  one new session, t(0.995, K - 1) · sd · sqrt(1 + 1/K), and by more than
+  the metric's floor. A regression is a deviation that a second session of
+  the same code shows again on the same metric (`check --confirm`); a
+  single deviation asks for that second session (exit status 3). The 99%
+  level and the confirmation keep false alarms rare although a session
+  tests about a hundred metrics: in the test batch, each session checked
+  against the other four flagged 2 of 20 session checks at 95% and 1 at
+  99%, and no metric twice. Floors are declared in the specifications
+  (X0: 1 ms for times, 1 percentage point for CPU, 1 MiB for memory,
+  0.05 m for position errors, 0.2 m for the maximum stale error, 0.5
+  degrees for heading). Against a single baseline run, the check falls
+  back to a 20% relative tolerance with the same floors. The same method
+  serves later experiments: their baselines are session batches too, and
+  comparisons of methods inside one package stay paired within each
+  session.
 - **Reference machine** for timing: the maintainer's Windows 10
   workstation, running the experiments inside WSL2 from a copy in the
   Linux file system, pinned to one core (`taskset -c 0`); other machines
@@ -99,4 +106,8 @@ unseeded, so no trial could be repeated exactly.
 - Session summaries (`python -m mission_dt.bench sessions`) report, per
   metric, the mean, standard deviation and prediction half-width over the
   sessions, so the measurement noise of the reference machine is on
-  record.
+  record. They name runs by relative paths only.
+- A suspected regression costs one more session before it is confirmed
+  or dismissed.
+- The two single X0 runs of Dec 20, 2026 that led to this method are kept
+  in `results/x0-pilot/` as evidence (decision D44).

@@ -13,6 +13,11 @@ Official runs go to ``results/<experiment>/<run id>/``; quick runs go to
 ``results/scratch/``, which git ignores. ``--baseline`` takes run
 directories or folders that hold them, such as a batch of sessions made by
 ``scripts/run_sessions.ps1`` (ADR 0004).
+
+``check`` exits with 0 (pass), 1 (a limit failed, a trial failed or a
+regression is confirmed), 2 (usage or input error) or 3 (a metric deviates
+from the baseline: run a second session of the same code and check again
+with ``--confirm``).
 """
 
 from __future__ import annotations
@@ -66,12 +71,28 @@ def _cmd_check(args: argparse.Namespace) -> int:
     failures = list(report["limit_failures"])
     if report["counts"]["failed"]:
         failures.append(f"{report['counts']['failed']} trials failed")
+    suspects: list[str] = []
+    if args.confirm and not args.baseline:
+        print("error: --confirm needs --baseline", file=sys.stderr)
+        return 2
     if args.baseline:
         baseline = [Path(b) for b in args.baseline]
         try:
-            failures += rep.check_baseline(
-                run_dir, baseline, args.tolerance, args.level
-            )
+            if args.confirm:
+                confirmed, unconfirmed = rep.confirm_deviations(
+                    run_dir,
+                    Path(args.confirm),
+                    baseline,
+                    args.tolerance,
+                    args.level,
+                )
+                failures += [f"regression confirmed: {m}" for m in confirmed]
+                for m in unconfirmed:
+                    print(f"NOTE: not confirmed by the second session: {m}")
+            else:
+                suspects = rep.check_baseline(
+                    run_dir, baseline, args.tolerance, args.level
+                )
         except (ValueError, FileNotFoundError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
@@ -79,12 +100,21 @@ def _cmd_check(args: argparse.Namespace) -> int:
             print(f"NOTE: {note}")
     for f in failures:
         print(f"FAIL: {f}")
-    if not failures:
+    if failures:
+        return 1
+    if suspects:
+        for s in suspects:
+            print(f"SUSPECT: {s}")
         print(
-            "PASS: all limits hold"
-            + (" and no regression" if args.baseline else "")
+            "SUSPECT: run a second session of the same code and check again "
+            "with --confirm <its run directory>"
         )
-    return 1 if failures else 0
+        return 3
+    print(
+        "PASS: all limits hold"
+        + (" and no regression" if args.baseline else "")
+    )
+    return 0
 
 
 def _cmd_sessions(args: argparse.Namespace) -> int:
@@ -160,9 +190,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument(
         "--level",
         type=float,
-        default=0.95,
+        default=rep.DEFAULT_LEVEL,
         help="level of the prediction interval against several baseline "
-        "sessions (default 0.95)",
+        f"sessions (default {rep.DEFAULT_LEVEL})",
+    )
+    p_chk.add_argument(
+        "--confirm",
+        help="a second session of the same code: only deviations found in "
+        "both runs count as regressions",
     )
     p_chk.set_defaults(func=_cmd_check)
 
@@ -177,7 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="folder for sessions-<experiment>.md (default: first path)",
     )
-    p_ses.add_argument("--level", type=float, default=0.95)
+    p_ses.add_argument("--level", type=float, default=rep.DEFAULT_LEVEL)
     p_ses.set_defaults(func=_cmd_sessions)
     return parser
 

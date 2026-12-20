@@ -40,7 +40,7 @@ import sys
 batch = pathlib.Path(sys.argv[1])
 sessions = sorted(p for p in batch.iterdir() if p.is_dir())
 ok = 0
-print(f"batch {batch}")
+print(f"batch {batch.name}")
 for s in sessions:
     info_path = s / "session.json"
     if not info_path.exists():
@@ -63,7 +63,8 @@ NAME="mission-dt-$(basename "$BATCH")"
 ZIP="$HOME/$NAME.zip"
 rm -f "$ZIP"
 "$PY" -m zipfile -c "$ZIP" "$BATCH"
-echo "archive: $ZIP" | tee -a "$SUMMARY"
+# batch.txt may be committed: name the archive without the home folder.
+echo "archive: ~/$NAME.zip" | tee -a "$SUMMARY"
 if [ -n "$COPY_TO" ]; then
     if cp "$ZIP" "$COPY_TO/"; then
         echo "copied to $COPY_TO/$NAME.zip" | tee -a "$SUMMARY"

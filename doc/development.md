@@ -116,6 +116,19 @@ the frozen constraints (exit status 11) or the code outside `results/` is
 not committed (12). Later experiments use the same method: a session
 batch as baseline, and one session for each check.
 
+`check --baseline` ends with exit status 0 (pass), 1 (a limit or a trial
+failed, or a regression is confirmed), 2 (usage or input error) or 3 (a
+metric deviates from the baseline). After a 3, run a second session of the
+same code and confirm:
+
+```bash
+python -m mission_dt.bench check <run dir> --baseline results/sessions/<batch> \
+    --confirm <run dir of the second session>
+```
+
+Only deviations found in both sessions count as regressions; the others
+are printed as notes.
+
 ### Reference machine
 
 Timing results come from one machine (ADR 0004): the maintainer's

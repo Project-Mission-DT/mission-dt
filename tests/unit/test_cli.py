@@ -116,6 +116,57 @@ def test_sessions_and_check_against_a_batch(
     )
 
 
+def scale_values(run_dir: Path, factor: float) -> None:
+    """Multiply every recorded value of a run (a stand-in for a slower run)."""
+    path = run_dir / "trials.jsonl"
+    lines = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        record["metrics"] = {
+            k: v * factor for k, v in record["metrics"].items()
+        }
+        lines.append(json.dumps(record))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_check_asks_for_a_confirmation_session(
+    spec_file, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    batch = tmp_path / "batch"
+    for k, factor in enumerate((1.0, 1.02, 0.98), start=1):
+        out = batch / f"s{k}"
+        assert main(["run", str(spec_file(1000)), "--out", str(out)]) == 0
+        scale_values(next((out / "CLI").iterdir()), factor)
+    runs = {}
+    for name, factor in (("slow1", 3.0), ("slow2", 3.0), ("fine", 1.0)):
+        out = tmp_path / name
+        assert main(["run", str(spec_file(1000)), "--out", str(out)]) == 0
+        runs[name] = next((out / "CLI").iterdir())
+        scale_values(runs[name], factor)
+    capsys.readouterr()
+    slow1, slow2, fine = (str(runs[n]) for n in ("slow1", "slow2", "fine"))
+    assert main(["check", slow1, "--baseline", str(batch)]) == 3
+    assert "SUSPECT: run a second session" in capsys.readouterr().out
+    assert (
+        main(["check", slow1, "--baseline", str(batch), "--confirm", slow2])
+        == 1
+    )
+    assert "FAIL: regression confirmed" in capsys.readouterr().out
+    assert (
+        main(["check", slow1, "--baseline", str(batch), "--confirm", fine])
+        == 0
+    )
+    text = capsys.readouterr().out
+    assert "NOTE: not confirmed by the second session" in text
+    assert "PASS" in text
+    assert main(["check", fine, "--baseline", str(batch)]) == 0
+    assert main(["check", slow1, "--confirm", slow2]) == 2
+    assert (
+        main(["check", slow1, "--baseline", str(batch), "--confirm", slow1])
+        == 2
+    )
+
+
 def test_run_fails_when_a_limit_breaks(spec_file, tmp_path: Path) -> None:
     out = tmp_path / "results"
     assert main(["run", str(spec_file(1)), "--out", str(out)]) == 1

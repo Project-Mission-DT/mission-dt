@@ -27,7 +27,7 @@ pause_s = 2.0
 rules = [
     "Unit of analysis: one trial (one 30 s run with one seed); errors are averaged inside a trial, never pooled across trials.",
     "The loss draws come from the trial seed, so every method sees the same losses.",
-    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 95% prediction bound of one new session, and never counts below its floor.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
 ]
 
 [[metrics]]
@@ -43,7 +43,8 @@ floor = 0.05
 [[metrics]]
 name = "pos_max_stale_m"
 unit = "m"
-floor = 0.05
+# A maximum over the trial: floor wider than for the mean errors (ADR 0004).
+floor = 0.2
 
 [[metrics]]
 name = "hdg_rmse_deg"

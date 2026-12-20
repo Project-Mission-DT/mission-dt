@@ -123,6 +123,13 @@ def test_sessions_run_and_the_batch_closes(
     assert result.returncode == 0, result.stdout + result.stderr
     text = (batch / "batch.txt").read_text()
     assert "sessions ok: 2 of 2" in text
+    assert "archive: ~/mission-dt-batch.zip" in text
+    assert text.startswith("batch batch\n")
+    # The session summaries name no folder of the machine.
+    summaries = list(batch.glob("sessions-*"))
+    assert summaries
+    for path in summaries:
+        assert str(tmp_path) not in path.read_text(), path
     assert (batch / "sessions-SES.md").exists()
     assert (tmp_path / "mission-dt-batch.zip").exists()
     assert (copy / "mission-dt-batch.zip").exists()

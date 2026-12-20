@@ -30,7 +30,7 @@ rules = [
     "Unit of analysis: one trial (one 30 s run with one seed).",
     "A trial counts only if the core ran it to the end; failed trials are reported, never repeated silently.",
     "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
-    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 95% prediction bound of one new session, and never counts below its floor.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
     "Run on the reference machine (decision D42), inside WSL2, pinned to one core with taskset -c 0.",
 ]
 
