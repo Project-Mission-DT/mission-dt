@@ -107,6 +107,9 @@ def test_apply_quick_does_not_change_the_input() -> None:
             "better",
         ),
         (lambda d: d["metrics"][0].update(limit="high"), "number"),
+        (lambda d: d["metrics"][0].update(floor=-1.0), "floor"),
+        (lambda d: d["metrics"][0].update(floor="1 ms"), "floor"),
+        (lambda d: d["metrics"][0].update(floor=True), "floor"),
         (
             lambda d: d["comparisons"][0].update(method_b="z"),
             "unknown method",
@@ -157,3 +160,10 @@ def test_repository_specs_load(path: Path, quick: bool) -> None:
     spec = load_spec(path, quick=quick)
     assert spec.configurations()
     assert callable(load_trial_function(spec.trial))
+
+
+def test_metric_floor_defaults_to_zero_and_parses() -> None:
+    data = base_data()
+    assert parse_spec(data).metrics[0].floor == 0.0
+    data["metrics"][0]["floor"] = 0.5
+    assert parse_spec(data).metrics[0].floor == 0.5

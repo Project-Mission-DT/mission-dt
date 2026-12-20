@@ -30,7 +30,7 @@ rules = [
     "Unit of analysis: one trial (one 30 s run with one seed).",
     "A trial counts only if the core ran it to the end; failed trials are reported, never repeated silently.",
     "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
-    "Regression check against a baseline run: medians may not worsen by more than 20%.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 95% prediction bound of one new session, and never counts below its floor.",
     "Run on the reference machine (decision D42), inside WSL2, pinned to one core with taskset -c 0.",
 ]
 
@@ -46,35 +46,43 @@ limit = 0
 [[metrics]]
 name = "frame_p50_ms"
 unit = "ms"
+floor = 1.0
 
 [[metrics]]
 name = "frame_p99_ms"
 unit = "ms"
+floor = 1.0
 limit = 125.0
 
 [[metrics]]
 name = "frame_max_ms"
 unit = "ms"
+floor = 1.0
 
 [[metrics]]
 name = "release_jitter_p99_ms"
 unit = "ms"
+floor = 1.0
 
 [[metrics]]
 name = "telemetry_lat_p99_ms"
 unit = "ms"
+floor = 1.0
 
 [[metrics]]
 name = "actuation_lat_p99_ms"
 unit = "ms"
+floor = 1.0
 
 [[metrics]]
 name = "core_cpu_pct"
 unit = "%"
+floor = 1.0
 
 [[metrics]]
 name = "stale_pct"
 unit = "%"
+floor = 1.0
 better = "none"
 
 [quick]

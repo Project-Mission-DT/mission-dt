@@ -92,6 +92,30 @@ def test_check_notes_package_differences(
     assert "PASS" in text
 
 
+def test_sessions_and_check_against_a_batch(
+    spec_file, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    batch = tmp_path / "batch"
+    for k in (1, 2, 3):
+        out = batch / f"s{k}"
+        assert main(["run", str(spec_file(100)), "--out", str(out)]) == 0
+    capsys.readouterr()
+    assert main(["sessions", str(batch)]) == 0
+    text = capsys.readouterr().out
+    assert "[CLI] 3 sessions" in text
+    assert (batch / "sessions-CLI.md").exists()
+    run_dir = next((batch / "s1" / "CLI").iterdir())
+    assert main(["check", str(run_dir), "--baseline", str(batch)]) == 0
+    assert "no regression" in capsys.readouterr().out
+    assert main(["sessions", str(tmp_path / "missing")]) == 2
+    (tmp_path / "empty").mkdir()
+    assert main(["sessions", str(tmp_path / "empty")]) == 2
+    assert (
+        main(["check", str(run_dir), "--baseline", str(tmp_path / "empty")])
+        == 2
+    )
+
+
 def test_run_fails_when_a_limit_breaks(spec_file, tmp_path: Path) -> None:
     out = tmp_path / "results"
     assert main(["run", str(spec_file(1)), "--out", str(out)]) == 1

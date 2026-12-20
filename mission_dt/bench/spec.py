@@ -32,7 +32,9 @@ class Metric:
 
     ``limit`` is an optional pass threshold: with ``limit_kind == "max"``
     every evaluation trial must report a value <= limit, with ``"min"`` a
-    value >= limit.
+    value >= limit. ``floor`` is the smallest worsening, in the metric's
+    unit, that the baseline check counts as a regression; smaller changes
+    are below what the measurement can tell apart.
     """
 
     name: str
@@ -41,6 +43,7 @@ class Metric:
     limit: float | None = None
     limit_kind: str = "max"
     description: str = ""
+    floor: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -297,6 +300,13 @@ def _metric(item: Any) -> Metric:
         isinstance(limit, bool) or not isinstance(limit, (int, float))
     ):
         raise SpecError(f"metric {name}: limit must be a number")
+    floor = item.get("floor", 0.0)
+    if (
+        isinstance(floor, bool)
+        or not isinstance(floor, (int, float))
+        or floor < 0
+    ):
+        raise SpecError(f"metric {name}: floor must be a number >= 0")
     return Metric(
         name=name,
         unit=str(item.get("unit", "")),
@@ -304,6 +314,7 @@ def _metric(item: Any) -> Metric:
         limit=None if limit is None else float(limit),
         limit_kind=limit_kind,
         description=str(item.get("description", "")),
+        floor=float(floor),
     )
 
 

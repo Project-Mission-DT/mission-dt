@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import math
 import random
 import statistics
 
 import pytest
 
+from mission_dt.bench import stats
 from mission_dt.bench.records import (
     ROLE_CALIBRATION,
     ROLE_EVALUATION,
@@ -151,3 +153,59 @@ def test_compare_per_configuration() -> None:
         assert r.estimate == 2.0
         assert (r.ci_low, r.ci_high) == (2.0, 2.0)
         assert r.unpaired_seeds == ()
+
+
+@pytest.mark.parametrize(
+    ("p", "df", "expected"),
+    [
+        (0.975, 1, 12.7062047),
+        (0.975, 4, 2.7764451),
+        (0.975, 9, 2.2621572),
+        (0.975, 30, 2.0422725),
+        (0.995, 2, 9.9248432),
+        (0.95, 10, 1.8124611),
+    ],
+)
+def test_student_t_quantile_matches_tables(
+    p: float, df: int, expected: float
+) -> None:
+    assert stats.student_t_quantile(p, df) == pytest.approx(expected, abs=1e-6)
+
+
+def test_student_t_quantile_is_symmetric_and_inverts_the_cdf() -> None:
+    assert stats.student_t_quantile(0.025, 4) == pytest.approx(
+        -stats.student_t_quantile(0.975, 4)
+    )
+    assert stats.student_t_quantile(0.5, 7) == pytest.approx(0.0, abs=1e-9)
+    t = stats.student_t_quantile(0.9, 3)
+    assert stats.student_t_cdf(t, 3) == pytest.approx(0.9, abs=1e-9)
+    assert stats.student_t_cdf(0.0, 5) == pytest.approx(0.5)
+
+
+def test_student_t_rejects_bad_input() -> None:
+    with pytest.raises(ValueError, match="p must"):
+        stats.student_t_quantile(1.0, 3)
+    with pytest.raises(ValueError, match="df"):
+        stats.student_t_cdf(1.0, 0)
+
+
+def test_session_spread_gives_the_prediction_half_width() -> None:
+    spread = stats.session_spread([1.0, 2.0, 3.0, 4.0, 5.0])
+    sd = math.sqrt(2.5)
+    assert spread.k == 5
+    assert spread.mean == pytest.approx(3.0)
+    assert spread.sd == pytest.approx(sd)
+    assert (spread.minimum, spread.maximum) == (1.0, 5.0)
+    assert spread.half_width == pytest.approx(
+        2.7764451 * sd * math.sqrt(1.2), rel=1e-6
+    )
+
+
+def test_session_spread_of_one_session_has_no_interval() -> None:
+    spread = stats.session_spread([4.0])
+    assert spread.sd is None
+    assert spread.half_width is None
+    with pytest.raises(ValueError, match="no sessions"):
+        stats.session_spread([])
+    with pytest.raises(ValueError, match="level"):
+        stats.session_spread([1.0, 2.0], level=1.0)

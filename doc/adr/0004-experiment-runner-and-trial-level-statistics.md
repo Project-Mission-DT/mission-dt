@@ -39,7 +39,29 @@ unseeded, so no trial could be repeated exactly.
   as in Paper 1.
 - **X0** (Paper 1 E1 to E4 through the runner) runs after every package,
   with absolute limits (frame p99 at most 125 ms, no overrun) and a
-  regression check of medians against a baseline run (20% tolerance).
+  regression check against baseline sessions (below).
+- **Sessions:** a session is one unattended pass over the specifications
+  of an experiment on the reference machine (`scripts/run_session.sh`),
+  each started on a fresh WSL2 virtual machine after a settling time
+  (`scripts/run_sessions.ps1`). Timing varies from session to session,
+  not only from trial to trial: two X0 sessions with the same code and
+  packages differed by up to 43% on tail metrics below a few
+  milliseconds, in both directions. Within a session, the trial stays the
+  unit of analysis; across time, the session is: each session is
+  summarised by the median of its trials.
+- **Baseline and regression check:** the baseline of an experiment is a
+  batch of K = 10 sessions run in one night. A new session counts as a
+  regression on a directed metric when its median is worse than the mean
+  of the baseline session medians by more than the half-width of the 95%
+  prediction interval for one new session,
+  t(0.975, K - 1) · sd · sqrt(1 + 1/K), and by more than the metric's
+  floor. Floors are declared in the specifications (X0: 1 ms for times,
+  1 percentage point for CPU, 1 MiB for memory, 0.05 m for position,
+  0.5 degrees for heading). Against a single baseline run, the check
+  falls back to a 20% relative tolerance with the same floors. The same
+  method serves later experiments: their baselines are session batches
+  too, and comparisons of methods inside one package stay paired within
+  each session.
 - **Reference machine** for timing: the maintainer's Windows 10
   workstation, running the experiments inside WSL2 from a copy in the
   Linux file system, pinned to one core (`taskset -c 0`); other machines
@@ -56,6 +78,11 @@ unseeded, so no trial could be repeated exactly.
 - Parametric tests on means: time metrics are heavy-tailed.
 - Reusing the Paper 1 aggregation script: it pools raw samples across
   repetitions.
+- A fixed relative tolerance against one baseline run: it flagged false
+  regressions between two sessions of identical code.
+- Pinning the WSL2 virtual CPU to a physical core: WSL2 exposes no such
+  setting; bare-metal Linux is the option if session spread proves too
+  large.
 
 ## Consequences
 
@@ -67,3 +94,9 @@ unseeded, so no trial could be repeated exactly.
 - CI installs without the frozen versions, so it tests the newest versions
   that `pyproject.toml` allows; a failure there that the reference machine
   does not show points to a package update.
+- A baseline costs one night of machine time (about ten hours for X0 with
+  K = 10); a regression check costs one session.
+- Session summaries (`python -m mission_dt.bench sessions`) report, per
+  metric, the mean, standard deviation and prediction half-width over the
+  sessions, so the measurement noise of the reference machine is on
+  record.

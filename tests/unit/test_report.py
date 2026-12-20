@@ -8,12 +8,12 @@ from typing import Any
 import pytest
 
 from mission_dt.bench import report as rep
-from mission_dt.bench import runner
+from mission_dt.bench import runner, stats
 from mission_dt.bench.records import TrialOutput
 from mission_dt.bench.spec import ExperimentSpec, parse_spec
 
 
-def make_spec(limit: float = 100.0) -> ExperimentSpec:
+def make_spec(limit: float = 100.0, floor: float = 0.0) -> ExperimentSpec:
     return parse_spec(
         {
             "experiment": {
@@ -26,7 +26,7 @@ def make_spec(limit: float = 100.0) -> ExperimentSpec:
             "methods": {"names": ["a", "b"]},
             "seeds": {"evaluation": [1, 2, 3, 4, 5], "calibration": [9]},
             "metrics": [
-                {"name": "err", "unit": "m", "limit": limit},
+                {"name": "err", "unit": "m", "limit": limit, "floor": floor},
                 {"name": "count", "better": "none"},
             ],
             "comparisons": [
@@ -162,3 +162,110 @@ def test_package_differences(tmp_path: Path) -> None:
 def test_load_run_needs_a_manifest(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         rep.load_run(tmp_path)
+
+
+SESSION_SHIFTS = (0.0, 0.5, -0.5, 1.0, -1.0)
+
+
+def make_sessions(tmp_path: Path) -> Path:
+    batch = tmp_path / "batch"
+    for k, shift in enumerate(SESSION_SHIFTS, start=1):
+        runner.run(
+            make_spec(),
+            batch / f"s{k:02d}" / "T" / "run",
+            trial_with(shift),
+            progress=None,
+        )
+    return batch
+
+
+def test_check_baseline_against_sessions(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    # The session medians of err differ by the shifts (sd 0.79); the 95 %
+    # prediction half-width for one new session is about 2.4.
+    close = make_run(tmp_path, "close", shift=0.8)
+    assert rep.check_baseline(close, [batch]) == []
+    worse = make_run(tmp_path, "worse", shift=5.0)
+    failures = rep.check_baseline(worse, [batch])
+    assert failures
+    assert all("prediction bound of 5 sessions" in f for f in failures)
+    assert all(" err:" in f for f in failures)
+    better = make_run(tmp_path, "better", shift=-5.0)
+    assert rep.check_baseline(better, [batch]) == []
+
+
+def test_floor_keeps_small_worsening_out(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    worse = runner.run(
+        make_spec(floor=10.0),
+        tmp_path / "worse_with_floor",
+        trial_with(5.0),
+        progress=None,
+    )
+    assert rep.check_baseline(worse, [batch]) == []
+    single = make_run(tmp_path, "single")
+    slightly = runner.run(
+        make_spec(floor=10.0),
+        tmp_path / "slightly",
+        trial_with(4.0),
+        progress=None,
+    )
+    # One baseline run: 20 % of about 13 is 2.6, but the floor is 10.
+    assert rep.check_baseline(slightly, single, 0.2) == []
+
+
+def test_baseline_folder_search_leaves_the_run_out(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    inside = batch / "s01" / "T" / "run"
+    runs = rep.find_runs([batch], experiment="T", exclude=inside)
+    assert len(runs) == len(SESSION_SHIFTS) - 1
+    assert inside.resolve() not in runs
+    assert rep.check_baseline(inside, [batch]) == []
+
+
+def test_find_runs_filters_by_experiment(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    other = batch / "s01" / "T" / "run" / runner.MANIFEST
+    manifest = json.loads(other.read_text(encoding="utf-8"))
+    manifest["experiment"] = "OTHER"
+    other.write_text(json.dumps(manifest), encoding="utf-8")
+    assert len(rep.find_runs([batch], experiment="T")) == 4
+    assert len(rep.find_runs([batch], experiment="OTHER")) == 1
+    assert len(rep.find_runs([batch])) == 5
+    with pytest.raises(FileNotFoundError):
+        rep.find_runs([tmp_path / "missing"])
+
+
+def test_check_baseline_needs_a_baseline_run(tmp_path: Path) -> None:
+    run_dir = make_run(tmp_path, "alone")
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(ValueError, match="no baseline run"):
+        rep.check_baseline(run_dir, [tmp_path / "empty"])
+
+
+def test_session_summary(tmp_path: Path) -> None:
+    batch = make_sessions(tmp_path)
+    runs = rep.find_runs([batch])
+    summary = rep.session_summary(runs)
+    assert summary["experiment"] == "T"
+    assert summary["k"] == len(SESSION_SHIFTS)
+    row = next(
+        r
+        for r in summary["rows"]
+        if r["metric"] == "err"
+        and r["method"] == "a"
+        and json.loads(r["config"]) == {"n": 1}
+    )
+    assert row["mean"] == pytest.approx(13.0)
+    assert row["half_width"] == pytest.approx(
+        stats.session_spread([13.0 + s for s in SESSION_SHIFTS]).half_width
+    )
+    written = rep.write_session_summaries([batch], tmp_path / "out")
+    assert [w.name for w in written] == ["sessions-T.md"]
+    md = written[0].read_text(encoding="utf-8")
+    assert "# T over 5 sessions" in md
+    assert "| n=1 | a | err (m) | 5 |" in md
+    data = json.loads((tmp_path / "out" / "sessions-T.json").read_text())
+    assert data["k"] == 5
+    with pytest.raises(ValueError, match="no sessions"):
+        rep.session_summary([])

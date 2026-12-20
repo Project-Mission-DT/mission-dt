@@ -191,3 +191,141 @@ def compare(
             )
         )
     return results
+
+
+# --- Sessions (ADR 0004, baseline sessions) ---------------------------------
+#
+# Timing results vary from one measurement session to the next (state of
+# the host, its scheduler and its clock), not only from trial to trial. A
+# baseline is therefore made of several sessions, each summarised by the
+# median of its trials, and a new session is compared with a prediction
+# interval for one new session.
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    """Continued fraction of the incomplete beta function (Lentz)."""
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c, d = 1.0, 1.0 - qab * x / qap
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        d = 1.0 / (d if abs(d) > tiny else tiny)
+        c = 1.0 + aa / c
+        c = c if abs(c) > tiny else tiny
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        d = 1.0 / (d if abs(d) > tiny else tiny)
+        c = 1.0 + aa / c
+        c = c if abs(c) > tiny else tiny
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 1e-15:
+            break
+    return h
+
+
+def _betainc(a: float, b: float, x: float) -> float:
+    """Regularized incomplete beta function I_x(a, b)."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    log_front = (
+        math.lgamma(a + b)
+        - math.lgamma(a)
+        - math.lgamma(b)
+        + a * math.log(x)
+        + b * math.log1p(-x)
+    )
+    front = math.exp(log_front)
+    if x < (a + 1.0) / (a + b + 2.0):
+        return front * _betacf(a, b, x) / a
+    return 1.0 - front * _betacf(b, a, 1.0 - x) / b
+
+
+def student_t_cdf(t: float, df: float) -> float:
+    """Cumulative distribution function of Student's t with ``df``.
+
+    Near zero the central probability uses ``t^2 / (df + t^2)`` directly,
+    and in the tails the tail probability uses ``df / (df + t^2)``, so
+    neither loses precision by subtraction.
+    """
+    if df <= 0:
+        raise ValueError("df must be > 0")
+    t2 = t * t
+    x = df / (df + t2)
+    y = t2 / (df + t2)
+    if y < x:
+        half = 0.5 * _betainc(0.5, df / 2.0, y)
+        return 0.5 + half if t >= 0 else 0.5 - half
+    tail = 0.5 * _betainc(df / 2.0, 0.5, x)
+    return 1.0 - tail if t >= 0 else tail
+
+
+def student_t_quantile(p: float, df: float) -> float:
+    """Quantile of Student's t: the value whose CDF is ``p``."""
+    if not 0.0 < p < 1.0:
+        raise ValueError("p must be in (0, 1)")
+    if p < 0.5:
+        return -student_t_quantile(1.0 - p, df)
+    lo, hi = 0.0, 1.0
+    while student_t_cdf(hi, df) < p:
+        hi *= 2.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if student_t_cdf(mid, df) < p:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-12 * max(1.0, hi):
+            break
+    return 0.5 * (lo + hi)
+
+
+@dataclass(frozen=True)
+class SessionSpread:
+    """Spread of one metric over the sessions of a baseline.
+
+    ``half_width`` is the half-width of the two-sided prediction interval
+    for one new session at ``level``: t(1 - (1 - level) / 2, k - 1) * sd *
+    sqrt(1 + 1 / k). It is None with fewer than two sessions.
+    """
+
+    k: int
+    mean: float
+    sd: float | None
+    minimum: float
+    maximum: float
+    half_width: float | None
+    level: float
+
+
+def session_spread(
+    values: Sequence[float], level: float = 0.95
+) -> SessionSpread:
+    """Summarise one value per session (the session medians)."""
+    if not values:
+        raise ValueError("no sessions")
+    if not 0.0 < level < 1.0:
+        raise ValueError("level must be in (0, 1)")
+    k = len(values)
+    mean = statistics.fmean(values)
+    sd = statistics.stdev(values) if k >= 2 else None
+    half = None
+    if sd is not None:
+        t = student_t_quantile(1.0 - (1.0 - level) / 2.0, k - 1)
+        half = t * sd * math.sqrt(1.0 + 1.0 / k)
+    return SessionSpread(
+        k=k,
+        mean=mean,
+        sd=sd,
+        minimum=min(values),
+        maximum=max(values),
+        half_width=half,
+        level=level,
+    )

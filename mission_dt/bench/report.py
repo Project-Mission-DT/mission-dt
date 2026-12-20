@@ -3,8 +3,11 @@
 ``build_report`` summarises the included evaluation trials per
 configuration, method and metric, runs the declared paired comparisons
 and checks the declared limits. Calibration trials are counted but never
-enter the summaries. ``check_baseline`` compares a run with an earlier
-run of the same experiment (regression check of X0).
+enter the summaries. ``check_baseline`` compares a run with baseline
+runs of the same experiment (regression check of X0): with several
+baseline sessions, against the prediction interval for one new session
+(ADR 0004); with a single baseline run, against a relative tolerance.
+``session_summary`` describes how a metric varies over sessions.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from .records import (
 )
 from .runner import MANIFEST, TRIALS
 from .spec import ExperimentSpec, Metric, parse_spec
-from .stats import compare, summarize
+from .stats import SessionSpread, compare, session_spread, summarize
 
 
 def load_run(run_dir: Path) -> tuple[dict[str, Any], list[TrialRecord]]:
@@ -266,66 +269,288 @@ def write_report(run_dir: Path) -> dict[str, Any]:
     return report
 
 
-def check_baseline(
-    run_dir: Path, baseline_dir: Path, tolerance: float = 0.2
-) -> list[str]:
-    """Compare medians of a run with a baseline run of the same experiment.
+def find_runs(
+    paths: Sequence[Path],
+    experiment: str | None = None,
+    exclude: Path | None = None,
+) -> list[Path]:
+    """Return the run directories named by ``paths``.
 
-    For each configuration, method and metric with a direction (lower or
-    higher is better), the run fails when its median is worse than the
-    baseline median by more than ``tolerance`` (relative).
+    A path that holds ``manifest.json`` is a run directory; any other
+    folder is searched for run directories at any depth (a batch of
+    sessions, say), leaving out ``exclude``. With ``experiment``, only
+    runs of that experiment are kept. The result is sorted and has no
+    duplicates.
+    """
+    found: set[Path] = set()
+    skip = Path(exclude).resolve() if exclude is not None else None
+    for path in paths:
+        path = Path(path)
+        if (path / MANIFEST).exists():
+            candidates = [path]
+        elif path.is_dir():
+            candidates = [
+                m.parent
+                for m in path.rglob(MANIFEST)
+                if m.parent.resolve() != skip
+            ]
+        else:
+            raise FileNotFoundError(f"{path} is not a run or a folder")
+        for run_dir in candidates:
+            if experiment is not None:
+                manifest = json.loads(
+                    (run_dir / MANIFEST).read_text(encoding="utf-8")
+                )
+                if manifest.get("experiment") != experiment:
+                    continue
+            found.add(run_dir.resolve())
+    return sorted(found)
+
+
+def _session_medians(
+    run_dirs: Sequence[Path],
+) -> dict[tuple[str, str, str], list[float]]:
+    """Median of each configuration, method and metric, per run."""
+    values: dict[tuple[str, str, str], list[float]] = {}
+    for run_dir in run_dirs:
+        for s in build_report(run_dir)["summaries"]:
+            key = (config_key(s["config"]), s["method"], s["metric"])
+            values.setdefault(key, []).append(s["median"])
+    return values
+
+
+def check_baseline(
+    run_dir: Path,
+    baseline: Path | Sequence[Path],
+    tolerance: float = 0.2,
+    level: float = 0.95,
+) -> list[str]:
+    """Compare the medians of a run with baseline runs of its experiment.
+
+    ``baseline`` names run directories or folders that hold them (see
+    ``find_runs``); a folder search leaves the run itself out. Only
+    metrics with a direction (lower or higher is better) are checked,
+    and a worsening smaller than the metric's ``floor`` never counts.
+
+    With two or more baseline sessions, the run fails on a metric when its
+    median is worse than the mean of the session medians by more than the
+    half-width of the prediction interval for one new session at
+    ``level``. With a single baseline run, the allowed worsening is
+    ``tolerance`` times the baseline median.
     """
     if tolerance < 0:
         raise ValueError("tolerance must be >= 0")
     current = build_report(run_dir)
-    base = build_report(baseline_dir)
-    if current["experiment"] != base["experiment"]:
-        raise ValueError("the runs belong to different experiments")
+    paths = [baseline] if isinstance(baseline, (str, Path)) else baseline
+    runs = find_runs(
+        [Path(p) for p in paths],
+        experiment=current["experiment"],
+        exclude=run_dir,
+    )
+    if not runs:
+        raise ValueError(f"no baseline run of {current['experiment']} found")
     spec = spec_of(load_run(run_dir)[0])
-    base_medians = {
-        (config_key(s["config"]), s["method"], s["metric"]): s["median"]
-        for s in base["summaries"]
-    }
+    base = _session_medians(runs)
     failures = []
     for s in current["summaries"]:
         metric: Metric = spec.metric(s["metric"])
         key = (config_key(s["config"]), s["method"], s["metric"])
-        if metric.better == "none" or key not in base_medians:
+        if metric.better == "none" or len(base.get(key, [])) != len(runs):
             continue
-        b, v = base_medians[key], s["median"]
-        if metric.better == "lower":
-            worse = v > b + tolerance * abs(b)
+        spread = session_spread(base[key], level)
+        if spread.half_width is None:
+            allowed = max(tolerance * abs(spread.mean), metric.floor)
+            rule = f"tolerance {tolerance:.0%}, floor {metric.floor:g}"
         else:
-            worse = v < b - tolerance * abs(b)
+            allowed = max(spread.half_width, metric.floor)
+            rule = (
+                f"{level:.0%} prediction bound of {spread.k} sessions, "
+                f"sd {spread.sd:.3g}, floor {metric.floor:g}"
+            )
+        v = s["median"]
+        if metric.better == "lower":
+            worse = v > spread.mean + allowed
+        else:
+            worse = v < spread.mean - allowed
         if worse:
             failures.append(
                 f"{key[0]} {key[1]} {key[2]}: median {v:g} against "
-                f"baseline {b:g} (tolerance {tolerance:.0%})"
+                f"baseline {spread.mean:g} ({rule})"
             )
     return failures
 
 
-def package_differences(run_dir: Path, baseline_dir: Path) -> list[str]:
+def package_differences(
+    run_dir: Path, baseline: Path | Sequence[Path]
+) -> list[str]:
     """List the installed packages whose versions differ from a baseline.
 
-    Both runs must record their packages; when one does not, the list has
-    a single line that says so. A difference is not a failure: it tells
-    the reader that a regression may come from a package and not from
-    the code.
+    Every baseline run named by ``baseline`` is compared; each difference
+    is listed once. When a run records no packages, a single line says
+    so. A difference is not a failure: it tells the reader that a
+    regression may come from a package and not from the code.
     """
-    current = load_run(run_dir)[0].get("packages") or {}
-    base = load_run(baseline_dir)[0].get("packages") or {}
-    if not current or not base:
-        return ["package versions not recorded in both runs"]
-    notes = []
-    for name in sorted(set(current) | set(base)):
-        a, b = current.get(name), base.get(name)
-        if a == b:
+    manifest = load_run(run_dir)[0]
+    current = manifest.get("packages") or {}
+    paths = [baseline] if isinstance(baseline, (str, Path)) else baseline
+    runs = find_runs(
+        [Path(p) for p in paths], experiment=manifest.get("experiment")
+    )
+    notes: list[str] = []
+    for base_dir in runs:
+        base = load_run(base_dir)[0].get("packages") or {}
+        if not current or not base:
+            line = "package versions not recorded in both runs"
+            if line not in notes:
+                notes.append(line)
             continue
-        if b is None:
-            notes.append(f"{name} {a} installed, absent from the baseline")
-        elif a is None:
-            notes.append(f"{name} absent, {b} in the baseline")
-        else:
-            notes.append(f"{name} {a}, baseline {b}")
+        for name in sorted(set(current) | set(base)):
+            a, b = current.get(name), base.get(name)
+            if a == b:
+                continue
+            if b is None:
+                line = f"{name} {a} installed, absent from the baseline"
+            elif a is None:
+                line = f"{name} absent, {b} in the baseline"
+            else:
+                line = f"{name} {a}, baseline {b}"
+            if line not in notes:
+                notes.append(line)
     return notes
+
+
+def session_summary(
+    run_dirs: Sequence[Path], level: float = 0.95
+) -> dict[str, Any]:
+    """Describe how each metric varies over the sessions of one experiment.
+
+    Each run directory is one session; its value for a configuration,
+    method and metric is the median of its included trials.
+    """
+    if not run_dirs:
+        raise ValueError("no sessions")
+    sessions = []
+    experiment = None
+    for run_dir in run_dirs:
+        manifest = load_run(run_dir)[0]
+        report = build_report(run_dir)
+        if experiment is None:
+            experiment = report["experiment"]
+        elif report["experiment"] != experiment:
+            raise ValueError("the sessions belong to different experiments")
+        sessions.append(
+            {
+                "run_dir": str(run_dir),
+                "run_id": report["run_id"],
+                "created_utc": manifest.get("created_utc"),
+                "commit": (manifest.get("code") or {}).get("commit"),
+                "dirty": (manifest.get("code") or {}).get("dirty"),
+                "quick": manifest.get("quick"),
+                "ok": report["counts"]["ok"],
+                "failed": report["counts"]["failed"],
+                "limit_failures": len(report["limit_failures"]),
+            }
+        )
+    spec = spec_of(load_run(run_dirs[0])[0])
+    rows = []
+    for (cfg, method, metric_name), values in sorted(
+        _session_medians(run_dirs).items()
+    ):
+        metric = spec.metric(metric_name)
+        spread: SessionSpread = session_spread(values, level)
+        rows.append(
+            {
+                "config": cfg,
+                "method": method,
+                "metric": metric_name,
+                "unit": metric.unit,
+                "better": metric.better,
+                "floor": metric.floor,
+                **asdict(spread),
+            }
+        )
+    return {
+        "experiment": experiment,
+        "title": spec.title,
+        "level": level,
+        "k": len(sessions),
+        "sessions": sessions,
+        "rows": rows,
+    }
+
+
+def render_sessions_markdown(summary: Mapping[str, Any]) -> str:
+    """Render a session summary as Markdown."""
+    lines = [
+        f"# {summary['experiment']} over {summary['k']} sessions: "
+        f"{summary['title']}",
+        "",
+        "Each value is one session's median of its included trials. "
+        "The half-width is that of the "
+        f"{summary['level']:.0%} prediction interval for one new session "
+        "(the regression check of ADR 0004 uses the larger of it and the "
+        "floor).",
+        "",
+        "## Sessions",
+        "",
+        "| Run | Started (UTC) | Commit | Uncommitted | Quick | Trials ok "
+        "| Failed | Limit failures |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for s in summary["sessions"]:
+        commit = (s["commit"] or "")[:7]
+        lines.append(
+            f"| {s['run_id']} | {s['created_utc']} | {commit} | "
+            f"{'yes' if s['dirty'] else 'no'} | "
+            f"{'yes' if s['quick'] else 'no'} | {s['ok']} | {s['failed']} | "
+            f"{s['limit_failures']} |"
+        )
+    lines += [
+        "",
+        "## Metrics",
+        "",
+        "| Configuration | Method | Metric | k | Mean | SD | CV | Min | Max "
+        "| Half-width | Floor |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in summary["rows"]:
+        unit = f" ({r['unit']})" if r["unit"] else ""
+        cv = (
+            f"{100 * r['sd'] / abs(r['mean']):.1f}%"
+            if r["sd"] is not None and r["mean"]
+            else "-"
+        )
+        cfg = ", ".join(f"{k}={v}" for k, v in json.loads(r["config"]).items())
+        lines.append(
+            f"| {cfg} | {r['method']} | {r['metric']}{unit} | "
+            f"{r['k']} | {_fmt(r['mean'])} | {_fmt(r['sd'])} | {cv} | "
+            f"{_fmt(r['minimum'])} | {_fmt(r['maximum'])} | "
+            f"{_fmt(r['half_width'])} | {_fmt(r['floor'])} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def write_session_summaries(
+    paths: Sequence[Path], out_dir: Path, level: float = 0.95
+) -> list[Path]:
+    """Write ``sessions-<experiment>.md`` and ``.json`` for each experiment.
+
+    The sessions are the run directories found under ``paths``.
+    """
+    by_experiment: dict[str, list[Path]] = {}
+    for run_dir in find_runs([Path(p) for p in paths]):
+        manifest = load_run(run_dir)[0]
+        by_experiment.setdefault(str(manifest["experiment"]), []).append(
+            run_dir
+        )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for experiment, runs in sorted(by_experiment.items()):
+        summary = session_summary(runs, level)
+        md = out_dir / f"sessions-{experiment}.md"
+        md.write_text(render_sessions_markdown(summary), encoding="utf-8")
+        (out_dir / f"sessions-{experiment}.json").write_text(
+            json.dumps(summary, indent=2), encoding="utf-8"
+        )
+        written.append(md)
+    return written

@@ -60,10 +60,10 @@ python -m mission_dt.bench run experiments/specs/x0-e1.toml --quick
 # full run: results/<experiment>/<run id>/
 python -m mission_dt.bench run experiments/specs/x0-e1.toml
 
-# report again, check limits, compare with a baseline run
+# report again, check limits, compare with the baseline sessions
 python -m mission_dt.bench report results/X0-E1/<run id>
 python -m mission_dt.bench check results/X0-E1/<run id> \
-    --baseline results/X0-E1/<baseline run id>
+    --baseline results/sessions/<baseline batch>
 
 # resume an interrupted run
 python -m mission_dt.bench run experiments/specs/x0-e1.toml \
@@ -71,15 +71,50 @@ python -m mission_dt.bench run experiments/specs/x0-e1.toml \
 ```
 
 Each run directory holds `manifest.json` (specification, machine,
-package versions, git commit), `trials.jsonl` (one line per trial), `raw/` (large per-trial
-data), `report.md` and `report.json`.
+package versions, git commit), `trials.jsonl` (one line per trial),
+`raw/` (large per-trial data), `report.md` and `report.json`.
 
 ### X0 after every package
 
 X0 runs the Paper 1 experiments E1 to E4 on the current core
-(`experiments/specs/x0-e*.toml`). A package is done only when X0 passes
-its limits (frame p99 at most 125 ms, no overrun) and shows no regression
-against the baseline run of the reference machine.
+(`experiments/specs/x0-e*.toml`). A package is done only when an X0
+session passes its limits (frame p99 at most 125 ms, no overrun) and
+shows no regression against the baseline sessions of the reference
+machine.
+
+### Sessions and baselines
+
+Timing varies from one measurement session to the next, so a baseline is
+a batch of sessions and the regression check compares a new session with
+the prediction interval for one new session (ADR 0004). On the reference
+machine, a batch runs unattended from Windows; each session starts on a
+fresh WSL2 virtual machine:
+
+```powershell
+# in the Windows copy of the repository; close WSL windows, Docker
+# Desktop, browsers and IDEs first
+powershell -ExecutionPolicy Bypass -File scripts\run_sessions.ps1 `
+    -Sessions 10 -CopyTo D:\Temp
+```
+
+The batch goes to `results/sessions/<batch>/sNN/` in the WSL copy
+(`-Quick` runs short sessions into `results/scratch/sessions/`). Each
+session folder holds `session.json` and `session.log`; the batch folder
+holds `batch.txt` and `sessions-<experiment>.md` with the spread of every
+metric, and `~/mission-dt-<batch>.zip` packs it for review. One session
+can also run by hand inside WSL2:
+
+```bash
+bash scripts/run_session.sh results/sessions/<batch>/s01 \
+    experiments/specs/x0-e1.toml experiments/specs/x0-e2.toml
+bash scripts/finish_batch.sh results/sessions/<batch>
+python -m mission_dt.bench check <run dir> --baseline results/sessions/<batch>
+```
+
+A session stops before measuring when the installed packages differ from
+the frozen constraints (exit status 11) or the code outside `results/` is
+not committed (12). Later experiments use the same method: a session
+batch as baseline, and one session for each check.
 
 ### Reference machine
 
