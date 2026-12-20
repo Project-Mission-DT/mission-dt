@@ -1,0 +1,42 @@
+# Architecture decision records
+
+Each file records one architecture decision of Mission-DT: its context,
+the decision, the alternatives considered and the consequences. Records
+are written when the package that implements a decision starts, and are
+never rewritten afterwards: a later decision supersedes an earlier one
+with a new record that names it.
+
+| No. | Title | Status | Date |
+|---|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-12-18 |
+| [0002](0002-code-quality-and-automated-tests.md) | Code quality and automated tests | Accepted | 2026-12-19 |
+| [0003](0003-repository-versioning-branches-and-pull-requests.md) | Repository versioning, branches and pull requests | Accepted | 2026-12-19 |
+| [0004](0004-experiment-runner-and-trial-level-statistics.md) | Experiment runner and trial-level statistics | Accepted | 2026-12-19 |
+
+## Template
+
+Copy the block below into `NNNN-short-title.md`, with the next free number.
+
+```markdown
+# NNNN. Title
+
+- Status: Proposed | Accepted | Superseded by NNNN
+- Date: YYYY-MM-DD
+- Package: P#
+
+## Context
+
+What forces the decision: requirements, constraints, evidence.
+
+## Decision
+
+What was decided, in one paragraph or a short list.
+
+## Alternatives considered
+
+Each alternative and why it was not chosen.
+
+## Consequences
+
+What becomes easier or harder; follow-up work; how to check it.
+```

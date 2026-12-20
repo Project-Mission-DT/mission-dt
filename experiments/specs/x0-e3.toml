@@ -1,0 +1,68 @@
+# X0, part E3: fidelity of the twin's positions under random loss.
+
+[experiment]
+id = "X0-E3"
+title = "Position fidelity under random message loss (E3 of Paper 1)"
+question = "Does dead reckoning keep the position error of Paper 1 under loss?"
+trial = "experiments.x0:e3_fidelity"
+
+[parameters]
+duration_s = 30.0
+n_agents = 10
+
+[factors]
+loss = [0.0, 0.05, 0.10]
+
+[methods]
+names = ["core"]
+
+[seeds]
+evaluation = [1, 2, 3, 4, 5]
+calibration = []
+
+[execution]
+pause_s = 2.0
+
+[analysis]
+rules = [
+    "Unit of analysis: one trial (one 30 s run with one seed); errors are averaged inside a trial, never pooled across trials.",
+    "The loss draws come from the trial seed, so every method sees the same losses.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
+]
+
+[[metrics]]
+name = "pos_rmse_m"
+unit = "m"
+floor = 0.05
+
+[[metrics]]
+name = "pos_p99_m"
+unit = "m"
+floor = 0.05
+
+[[metrics]]
+name = "pos_max_stale_m"
+unit = "m"
+# A maximum over the trial: floor wider than for the mean errors (ADR 0004).
+floor = 0.2
+
+[[metrics]]
+name = "hdg_rmse_deg"
+unit = "deg"
+floor = 0.5
+
+[[metrics]]
+name = "stale_pct"
+unit = "%"
+floor = 1.0
+better = "none"
+
+[[metrics]]
+name = "observed_loss"
+better = "none"
+
+[quick]
+parameters = { duration_s = 3.0, n_agents = 4 }
+factors = { loss = [0.1] }
+seeds = { evaluation = [1] }
+execution = { pause_s = 0.5 }

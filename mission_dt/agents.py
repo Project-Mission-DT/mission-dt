@@ -8,17 +8,18 @@ Each agent steps its kinematic model at SENSOR_HZ (50 Hz) and publishes
 one of every PUBLISH_EVERY samples (8.33 Hz), or every sample (50 Hz) with
 publish_every=1 (decimate=False).
 """
+
 import json
-import socket
 import math
 import random
-import time
+import socket
 import threading
+import time
 
 import paho.mqtt.client as mqtt
 
-SENSOR_HZ = 50.0    # native IMU/estimator sampling rate
-PUBLISH_EVERY = 6   # publish one of every six samples: 50 Hz / 6 = 8.33 Hz
+SENSOR_HZ = 50.0  # native IMU/estimator sampling rate
+PUBLISH_EVERY = 6  # publish one of every six samples: 50 Hz / 6 = 8.33 Hz
 # Boolean field of the result files that records the publication rate
 # (true: 8.33 Hz, false: 50 Hz).
 RESULT_RATE_FIELD = "decimate"
@@ -34,58 +35,105 @@ def publish_all_requested(argv):
 BASE_LAT, BASE_LON = -30.0577, -51.1729  # Porto Alegre test area
 
 
-class VirtualAgent(threading.Thread):
-    """decimate=True publishes one of every PUBLISH_EVERY samples (8.33 Hz) and
-    decimate=False every 50 Hz sample; publish_every (6 or 1) overrides decimate."""
+def derive_seed(base_seed, index):
+    """Seed of agent number ``index`` in a trial seeded with ``base_seed``.
 
-    def __init__(self, agent_id, domain="surface", host="127.0.0.1",
-                 decimate=True, duration_s=30.0, jitter=True, loss=0.0,
-                 publish_every=None):
+    Returns None when ``base_seed`` is None (unseeded run, as in Paper 1).
+    Distinct agents of one trial get distinct seeds while index < 100000.
+    """
+    if base_seed is None:
+        return None
+    return int(base_seed) * 100_000 + int(index)
+
+
+class VirtualAgent(threading.Thread):
+    """Emulated aerial or surface vehicle that talks MQTT like a real one.
+
+    decimate=True publishes one of every PUBLISH_EVERY samples (8.33 Hz)
+    and decimate=False every 50 Hz sample; publish_every (6 or 1)
+    overrides decimate. seed makes the start position, heading, sensor
+    noise and simulated loss reproducible (None: unseeded).
+    """
+
+    def __init__(
+        self,
+        agent_id,
+        domain="surface",
+        host="127.0.0.1",
+        decimate=True,
+        duration_s=30.0,
+        jitter=True,
+        loss=0.0,
+        publish_every=None,
+        seed=None,
+    ):
         super().__init__(daemon=True)
         if publish_every is None:
             publish_every = PUBLISH_EVERY if decimate else 1
-        self._init_state(agent_id, domain, publish_every, duration_s, jitter, loss)
+        self._init_state(
+            agent_id, domain, publish_every, duration_s, jitter, loss, seed
+        )
 
-        self.cli = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                               client_id=agent_id, protocol=mqtt.MQTTv5)
+        self.cli = mqtt.Client(
+            mqtt.CallbackAPIVersion.VERSION2,
+            client_id=agent_id,
+            protocol=mqtt.MQTTv5,
+        )
         self.cli.on_message = self._on_act
         self.cli.connect(host, 1883)
         # disable Nagle on the client socket: paho does not set TCP_NODELAY
         self.cli.socket().setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.cli.subscribe(f"missiondt/agents/{agent_id}/actuation", qos=0)
-        self.cli.publish(f"missiondt/agents/{agent_id}/register",
-                         json.dumps({"domain": domain, "kind": "virtual"}),
-                         qos=1, retain=True)
+        self.cli.publish(
+            f"missiondt/agents/{agent_id}/register",
+            json.dumps({"domain": domain, "kind": "virtual"}),
+            qos=1,
+            retain=True,
+        )
         self.cli.loop_start()
 
     # state of the emulated vehicle and metrics, independent of the transport
     # (E5 reuses it with a ROS 2 transport, experiments/run_e5.py).
-    # publish_every: 6 (8.33 Hz) or 1 (50 Hz); True and False stand for 6 and 1.
-    def _init_state(self, agent_id, domain, publish_every, duration_s, jitter, loss):
+    # publish_every: 6 (8.33 Hz) or 1 (50 Hz); True and False stand for
+    # 6 and 1. seed: integer for a reproducible agent, None for unseeded.
+    def _init_state(
+        self,
+        agent_id,
+        domain,
+        publish_every,
+        duration_s,
+        jitter,
+        loss,
+        seed=None,
+    ):
         self.aid, self.domain = agent_id, domain
+        # one generator per agent: start state, sensor noise, simulated loss
+        self.seed = seed
+        self.rng = random.Random(seed)
         if isinstance(publish_every, bool):
             publish_every = PUBLISH_EVERY if publish_every else 1
         self.publish_every = int(publish_every)
-        self.loss = loss              # simulated network loss probability
+        self.loss = loss  # simulated network loss probability
         self.lost_msgs = 0
-        self.truth_log = []           # (t, lat, lon, yaw) ground truth
+        self.truth_log = []  # (t, lat, lon, yaw) ground truth
         self.duration = duration_s
         self.jitter = jitter
         # physical state (ground truth of the emulated vehicle)
-        self.lat = BASE_LAT + random.uniform(-1e-3, 1e-3)
-        self.lon = BASE_LON + random.uniform(-1e-3, 1e-3)
+        self.lat = BASE_LAT + self.rng.uniform(-1e-3, 1e-3)
+        self.lon = BASE_LON + self.rng.uniform(-1e-3, 1e-3)
         self.alt = 0.0 if domain == "surface" else 10.0
-        self.yaw = random.uniform(-math.pi, math.pi)
+        self.yaw = self.rng.uniform(-math.pi, math.pi)
         self.speed = 0.0
         self.vb = 18.5
         self.tau, self.alpha, self.climb = 0.0, 0.0, 0.0
         self.seq = 0
         self.bytes_out = 0
         self.msgs_out = 0
-        self.t_first_pub = None   # publication window (rates use it)
+        self.t_first_pub = None  # publication window (rates use it)
         self.t_last_pub = None
-        self.act_latencies = []   # DT actuation publish -> agent apply (s)
-        self.swarm_latencies = []  # neighbor telemetry pub -> corrective actuation here (s)
+        self.act_latencies = []  # DT actuation publish -> agent apply (s)
+        # neighbor telemetry pub -> corrective actuation here (s)
+        self.swarm_latencies = []
 
     # actuation u_k^t from the Mission-DT (two-way channel: DT -> twin)
     def _on_act(self, cli, ud, msg):
@@ -101,25 +149,44 @@ class VirtualAgent(threading.Thread):
     def _step(self, dt):
         vmax = 2.0 if self.domain == "surface" else 12.0
         self.speed += (self.tau * vmax - self.speed) * min(1.0, 1.5 * dt)
-        self.yaw += self.alpha * (0.6 if self.domain == "surface" else 1.5) * dt
+        self.yaw += (
+            self.alpha * (0.6 if self.domain == "surface" else 1.5) * dt
+        )
         dist = self.speed * dt
         self.lat += dist * math.cos(self.yaw) / 111_320.0
-        self.lon += dist * math.sin(self.yaw) / (111_320.0 * math.cos(math.radians(self.lat)))
+        self.lon += (
+            dist
+            * math.sin(self.yaw)
+            / (111_320.0 * math.cos(math.radians(self.lat)))
+        )
         if self.domain == "aerial":
             self.alt = max(0.0, self.alt + self.climb * 2.0 * dt)
         self.vb -= 0.00005 * (1 + self.tau) * dt * 60
 
     def _telemetry(self):
-        n = (lambda s: random.gauss(0, s)) if self.jitter else (lambda s: 0)
+        n = (lambda s: self.rng.gauss(0, s)) if self.jitter else (lambda s: 0)
         return {
-            "t_pub": time.time(), "seq": self.seq,
+            "t_pub": time.time(),
+            "seq": self.seq,
             "gps": [self.lat + n(1e-6), self.lon + n(1e-6), self.alt + n(0.1)],
             "att": [n(0.01), n(0.01), self.yaw + n(0.005)],
-            "vel": [self.speed + n(0.02), n(0.02), self.climb if self.domain == "aerial" else n(0.01)],
-            "imu": [n(0.05), n(0.05), 9.81 + n(0.05), n(0.01), n(0.01), n(0.01)],
+            "vel": [
+                self.speed + n(0.02),
+                n(0.02),
+                self.climb if self.domain == "aerial" else n(0.01),
+            ],
+            "imu": [
+                n(0.05),
+                n(0.05),
+                9.81 + n(0.05),
+                n(0.01),
+                n(0.01),
+                n(0.01),
+            ],
             "mag": [22.0 + n(0.2), -8.0 + n(0.2), -12.0 + n(0.2)],
             "baro": [101_325 + n(5), 24.0 + n(0.05)],
-            "vb": self.vb, "ib": 1.2 + 6.0 * self.tau + n(0.05),
+            "vb": self.vb,
+            "ib": 1.2 + 6.0 * self.tau + n(0.05),
         }
 
     def run(self):
@@ -132,12 +199,13 @@ class VirtualAgent(threading.Thread):
             self.truth_log.append((time.time(), self.lat, self.lon, self.yaw))
             if tick % decim == 0:
                 self.seq += 1
-                if self.loss > 0.0 and random.random() < self.loss:
-                    self.lost_msgs += 1          # dropped by the "network"
+                if self.loss > 0.0 and self.rng.random() < self.loss:
+                    self.lost_msgs += 1  # dropped by the "network"
                 else:
                     p = json.dumps(self._telemetry())
-                    self.cli.publish(f"missiondt/agents/{self.aid}/telemetry",
-                                     p, qos=0)
+                    self.cli.publish(
+                        f"missiondt/agents/{self.aid}/telemetry", p, qos=0
+                    )
                     self.bytes_out += len(p)
                     self.msgs_out += 1
                     now_pub = time.time()
@@ -152,8 +220,12 @@ class VirtualAgent(threading.Thread):
             else:
                 t_next = time.monotonic()
         # deregister: clear our retained registration so no ghost remains
-        self.cli.publish(f"missiondt/agents/{self.aid}/register",
-                         payload=b"", qos=1, retain=True)
+        self.cli.publish(
+            f"missiondt/agents/{self.aid}/register",
+            payload=b"",
+            qos=1,
+            retain=True,
+        )
         time.sleep(0.1)
         self.cli.loop_stop()
         self.cli.disconnect()

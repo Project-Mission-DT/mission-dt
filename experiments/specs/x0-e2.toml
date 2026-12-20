@@ -1,0 +1,69 @@
+# X0, part E2: reaction latency of the separation rule (E2 of Paper 1).
+
+[experiment]
+id = "X0-E2"
+title = "Separation reaction latency with N agents (E2 of Paper 1)"
+question = "Does the separation rule keep its reaction latency and the 125 ms frame?"
+trial = "experiments.x0:e2_swarm"
+
+[parameters]
+duration_s = 40.0
+
+[factors]
+n_agents = [10, 25, 50]
+
+[methods]
+names = ["core"]
+
+[seeds]
+evaluation = [1, 2, 3, 4, 5]
+calibration = []
+
+[execution]
+pause_s = 2.0
+
+[analysis]
+rules = [
+    "Unit of analysis: one trial (one 40 s run with one seed).",
+    "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
+]
+
+[[metrics]]
+name = "frames"
+better = "none"
+
+[[metrics]]
+name = "overruns"
+limit = 0
+
+[[metrics]]
+name = "avoid_events"
+better = "none"
+
+[[metrics]]
+name = "frame_p99_ms"
+unit = "ms"
+floor = 1.0
+limit = 125.0
+
+[[metrics]]
+name = "swarm_lat_p50_ms"
+unit = "ms"
+floor = 1.0
+
+[[metrics]]
+name = "swarm_lat_p99_ms"
+unit = "ms"
+floor = 1.0
+
+[[metrics]]
+name = "core_cpu_pct"
+unit = "%"
+floor = 1.0
+
+[quick]
+parameters = { duration_s = 4.0 }
+factors = { n_agents = [4] }
+seeds = { evaluation = [1] }
+execution = { pause_s = 0.5 }

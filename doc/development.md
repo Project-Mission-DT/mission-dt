@@ -1,0 +1,167 @@
+# Development guide
+
+Phase 2 of Mission-DT is built in packages P0 to P15 (one branch and one
+pull request per package). This guide covers the setup, the checks every
+change must pass, the experiment base and the workflow.
+
+## Setup
+
+Python 3.11 or newer (the reference setup uses 3.13) and a Mosquitto
+broker for the integration tests and the experiments.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"  # add ,sitl for E6 and ,plots for figures
+```
+
+Mosquitto: `sudo apt install mosquitto` (Ubuntu and WSL2), `brew install
+mosquitto` (macOS) or the Windows installer from mosquitto.org. The
+experiments use the repository's `mosquitto.conf`:
+
+```bash
+sudo systemctl stop mosquitto      # if the system service is running
+mosquitto -c mosquitto.conf -d
+```
+
+## Checks before every commit
+
+```bash
+ruff format .                       # PEP 8 formatting
+ruff check .                        # lint
+mypy                                # types
+python -m pytest -m "unit or property"
+python -m pytest -m integration     # with the broker running
+```
+
+The same checks run on GitHub Actions for every push and pull request
+(`.github/workflows/ci.yml`). With `HYPOTHESIS_PROFILE=ci` the property
+tests try more cases, as in CI. Coverage: add `--cov` to pytest.
+
+Rules for new code: type hints everywhere (mypy strict), a docstring for
+every public module, class and function, tests in the matching folder
+(`tests/unit`, `tests/property`, `tests/integration`). The code of Paper 1
+keeps the exceptions listed in `pyproject.toml` until a package changes
+it; that package then removes the exception for the file.
+
+## Experiments
+
+An experiment is a TOML specification in `experiments/specs/` plus a
+trial function. The specification declares, before running, the factors,
+methods, evaluation and calibration seeds, metrics with limits, paired
+comparisons and the analysis rules. The unit of analysis is the trial:
+one complete mission run with one seed (ADR 0004).
+
+```bash
+# quick smoke run (results/scratch/, ignored by git)
+python -m mission_dt.bench run experiments/specs/x0-e1.toml --quick
+
+# full run: results/<experiment>/<run id>/
+python -m mission_dt.bench run experiments/specs/x0-e1.toml
+
+# report again, check limits, compare with the baseline sessions
+python -m mission_dt.bench report results/X0-E1/<run id>
+python -m mission_dt.bench check results/X0-E1/<run id> \
+    --baseline results/sessions/<baseline batch>
+
+# resume an interrupted run
+python -m mission_dt.bench run experiments/specs/x0-e1.toml \
+    --resume results/X0-E1/<run id>
+```
+
+Each run directory holds `manifest.json` (specification, machine,
+package versions, git commit), `trials.jsonl` (one line per trial),
+`raw/` (large per-trial data), `report.md` and `report.json`.
+
+### X0 after every package
+
+X0 runs the Paper 1 experiments E1 to E4 on the current core
+(`experiments/specs/x0-e*.toml`). A package is done only when an X0
+session passes its limits (frame p99 at most 125 ms, no overrun) and
+shows no regression against the baseline sessions of the reference
+machine.
+
+### Sessions and baselines
+
+Timing varies from one measurement session to the next, so a baseline is
+a batch of sessions and the regression check compares a new session with
+the prediction interval for one new session (ADR 0004). On the reference
+machine, a batch runs unattended from Windows; each session starts on a
+fresh WSL2 virtual machine:
+
+```powershell
+# in the Windows copy of the repository; close WSL windows, Docker
+# Desktop, browsers and IDEs first
+powershell -ExecutionPolicy Bypass -File scripts\run_sessions.ps1 `
+    -Sessions 10 -CopyTo D:\Temp
+```
+
+The batch goes to `results/sessions/<batch>/sNN/` in the WSL copy
+(`-Quick` runs short sessions into `results/scratch/sessions/`). Each
+session folder holds `session.json` and `session.log`; the batch folder
+holds `batch.txt` and `sessions-<experiment>.md` with the spread of every
+metric, and `~/mission-dt-<batch>.zip` packs it for review. One session
+can also run by hand inside WSL2:
+
+```bash
+bash scripts/run_session.sh results/sessions/<batch>/s01 \
+    experiments/specs/x0-e1.toml experiments/specs/x0-e2.toml
+bash scripts/finish_batch.sh results/sessions/<batch>
+python -m mission_dt.bench check <run dir> --baseline results/sessions/<batch>
+```
+
+A session stops before measuring when the installed packages differ from
+the frozen constraints (exit status 11) or the code outside `results/` is
+not committed (12). Later experiments use the same method: a session
+batch as baseline, and one session for each check.
+
+`check --baseline` ends with exit status 0 (pass), 1 (a limit or a trial
+failed, or a regression is confirmed), 2 (usage or input error) or 3 (a
+metric deviates from the baseline). After a 3, run a second session of the
+same code and confirm:
+
+```bash
+python -m mission_dt.bench check <run dir> --baseline results/sessions/<batch> \
+    --confirm <run dir of the second session>
+```
+
+Only deviations found in both sessions count as regressions; the others
+are printed as notes.
+
+### Reference machine
+
+Timing results come from one machine (ADR 0004): the maintainer's
+Windows 10 workstation, running inside WSL2. Use a copy of the repository
+in the Linux file system (for example `~/mission-dt`), not under
+`/mnt/c` or `/mnt/d`, and pin the run to one core as in Paper 1:
+
+```bash
+taskset -c 0 python -m mission_dt.bench run experiments/specs/x0-e1.toml
+```
+
+The manifest of every run records the machine, so results of different
+machines are never mixed.
+
+The package versions of the reference machine are frozen in
+`constraints/reference-wsl2.txt`; install with it for timing runs:
+
+```bash
+python -m pip install -e ".[dev]" -c constraints/reference-wsl2.txt
+```
+
+Every manifest also records the installed package versions, and
+`check --baseline` notes each version that differs from the baseline run.
+See `constraints/README.md` for how the file is made and changed.
+
+## Workflow
+
+1. Create the package branch from an up-to-date `main`
+   (`p0-experiment-base`, `p1-link-emulator`, ...).
+2. Write the decision records of the package in `doc/adr/` and update
+   `doc/asyncapi/` if messages change.
+3. Commit with clear messages; run the checks above before each push.
+4. Open a pull request to `main`; merge it only with green CI and a
+   passing X0 run.
+5. At the end of a milestone, tag the release and archive it on Zenodo
+   (ADR 0003).

@@ -6,6 +6,7 @@ The core only does I/O: it collects z^t from MQTT, calls
 The MQTT contract (topics, QoS, payload fields) is unchanged, so the
 virtual agents, the viewer and the experiment scripts work as before.
 """
+
 import json
 import os
 import socket
@@ -35,13 +36,21 @@ def _thread_cpu(native_id):
 
 class _AgentView:
     """Read-only view kept for scripts that read dt.agents[k].state.*"""
+
     def __init__(self, aid, dom, kind, core):
-        self.agent_id, self.domain, self.kind, self._core = aid, dom, kind, core
+        self.agent_id, self.domain, self.kind, self._core = (
+            aid,
+            dom,
+            kind,
+            core,
+        )
 
     @property
     def state(self):
         B = self._core.HM.last.get(self.agent_id, md.State())
-        return SimpleNamespace(lat=B.p[0], lon=B.p[1], alt=B.p[2], yaw=B.yaw, t=B.t)
+        return SimpleNamespace(
+            lat=B.p[0], lon=B.p[1], alt=B.p[2], yaw=B.yaw, t=B.t
+        )
 
     @property
     def last_seq(self):
@@ -49,8 +58,15 @@ class _AgentView:
 
 
 class MissionDT:
-    def __init__(self, host="127.0.0.1", frame_ms=FRAME_MS, viz_hook=None,
-                 swarm=False, sep_m=12.0, on_frame=None):
+    def __init__(
+        self,
+        host="127.0.0.1",
+        frame_ms=FRAME_MS,
+        viz_hook=None,
+        swarm=False,
+        sep_m=12.0,
+        on_frame=None,
+    ):
         self.P = md.Params(T_f=frame_ms / 1000.0, d_s=sep_m, separation=swarm)
         self.frame_s = self.P.T_f
         self.swarm, self.sep_m = swarm, sep_m
@@ -69,8 +85,11 @@ class MissionDT:
         self.release_jitter = []
         # CPU time of the core: frame loop thread + MQTT network thread (s)
         self.cpu_loop_s = self.cpu_net_s = 0.0
-        self.cli = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                               client_id="mission-dt", protocol=mqtt.MQTTv5)
+        self.cli = mqtt.Client(
+            mqtt.CallbackAPIVersion.VERSION2,
+            client_id="mission-dt",
+            protocol=mqtt.MQTTv5,
+        )
         self.cli.on_message = self._on_msg
         self.cli.connect(host, 1883)
         # disable Nagle on the client socket: paho does not set TCP_NODELAY
@@ -89,8 +108,13 @@ class MissionDT:
         _, _, aid, topic = msg.topic.split("/")[:4]
         if topic == "register":
             with self._lock:
-                self.dom[aid], self.kind[aid] = payload["domain"], payload["kind"]
-                self.agents[aid] = _AgentView(aid, payload["domain"], payload["kind"], self)
+                self.dom[aid], self.kind[aid] = (
+                    payload["domain"],
+                    payload["kind"],
+                )
+                self.agents[aid] = _AgentView(
+                    aid, payload["domain"], payload["kind"], self
+                )
             return
         self.msg_latencies.append(now - payload["t_pub"])
         with self._lock:
@@ -101,7 +125,9 @@ class MissionDT:
         t_next = time.monotonic()
         t_end = t_next + duration_s
         cpu0 = time.thread_time()
-        net_tid = getattr(getattr(self.cli, "_thread", None), "native_id", None)
+        net_tid = getattr(
+            getattr(self.cli, "_thread", None), "native_id", None
+        )
         net0 = _thread_cpu(net_tid)
         while not self._stop.is_set() and time.monotonic() < t_end:
             t0 = time.monotonic()
@@ -124,7 +150,9 @@ class MissionDT:
                 if j is not None:
                     a.update(avoid=True, trig_t=M.B[j].t, trig_id=j)
                     self.avoid_events += 1
-                self.cli.publish(f"missiondt/agents/{k}/actuation", json.dumps(a), qos=0)
+                self.cli.publish(
+                    f"missiondt/agents/{k}/actuation", json.dumps(a), qos=0
+                )
             # frame time: from z^t collection to the publication of the
             # last actuation; instrumentation hooks run after the measurement
             work = time.monotonic() - t0

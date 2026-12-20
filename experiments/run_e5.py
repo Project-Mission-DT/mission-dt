@@ -39,6 +39,7 @@ Environment: MDT_RESULTS (output dir), MDT_ROS_SETUP (default
 /opt/ros/jazzy/setup.bash), MDT_E6_RMW (RMW_IMPLEMENTATION for the ROS 2
 stack; unset = the default RMW of the distribution).
 """
+
 import json
 import math
 import os
@@ -61,20 +62,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 RES = os.environ.get("MDT_RESULTS") or str(ROOT / "results")
 DURATION = float(os.environ.get("MDT_E6_DURATION", "30"))
 WARMUP = float(os.environ.get("MDT_E6_WARMUP", "5"))
-TAIL = 3.0                                   # margin after the window
-RUN_S = WARMUP + DURATION + TAIL             # run time of the mission processes
+TAIL = 3.0  # margin after the window
+RUN_S = WARMUP + DURATION + TAIL  # run time of the mission processes
 FRAME_MS = 125.0
 STACKS = ("mission_dt", "ros2", "gazebo")
 ROS_SETUP = os.environ.get("MDT_ROS_SETUP", "/opt/ros/jazzy/setup.bash")
 ROS_DOMAIN_ID = "42"
 GZ_WORLD = "e6"
-GZ_ODOM_HZ = 50.0 / 6.0                      # 8.33 Hz, the telemetry rate of the agents
+GZ_ODOM_HZ = 50.0 / 6.0  # 8.33 Hz, the telemetry rate of the agents
 TCK = os.sysconf("SC_CLK_TCK")
 # the script subscribes to every odometry topic to verify the 8.33 Hz output;
 # MDT_E6_GZ_ODOM_SUB=0 leaves the odometry without a subscriber
 ODOM_SUB = os.environ.get("MDT_E6_GZ_ODOM_SUB", "1") != "0"
 
-from run_e4 import goal                      # noqa: E402  same goals as E4
+from run_e4 import goal  # noqa: E402  same goals as E4
 
 
 def aid(i):
@@ -94,8 +95,13 @@ def stats_ms(v):
     s = sorted(1000.0 * x for x in v)
     if not s:
         return {}
-    return {"mean": sum(s) / len(s), "p50": pctl(s, 50), "p99": pctl(s, 99),
-            "max": s[-1], "n": len(s)}
+    return {
+        "mean": sum(s) / len(s),
+        "p50": pctl(s, 50),
+        "p99": pctl(s, 99),
+        "max": s[-1],
+        "n": len(s),
+    }
 
 
 # ---------------------------------------------------------------- /proc
@@ -111,7 +117,7 @@ def proc_status(pid):
         for line in f:
             k, _, v = line.partition(":")
             if k in ("VmHWM", "VmRSS"):
-                out[k] = int(v.split()[0]) / 1024.0      # kB -> MiB
+                out[k] = int(v.split()[0]) / 1024.0  # kB -> MiB
             elif k == "Threads":
                 out[k] = int(v)
     return out
@@ -144,6 +150,7 @@ def affinity_ok():
 # ---------------------------------------------------------------- child side
 class Marks:
     """Reads 'mark' lines on stdin after 'go' and records snap() at each one."""
+
     def __init__(self, snap):
         self.snap, self.snaps = snap, []
         self._ev = threading.Event()
@@ -161,7 +168,9 @@ class Marks:
         return self.snaps[:2]
 
 
-def mission_report(n, snaps, rx, lat, frames, jitter, frames_total, overruns_total):
+def mission_report(
+    n, snaps, rx, lat, frames, jitter, frames_total, overruns_total
+):
     """Window statistics of a mission process (MQTT core or ROS 2 node)."""
     if len(snaps) < 2:
         return {"error": "window marks missing"}
@@ -170,9 +179,12 @@ def mission_report(n, snaps, rx, lat, frames, jitter, frames_total, overruns_tot
     counts = [rx1.get(aid(i), 0) - rx0.get(aid(i), 0) for i in range(n)]
     win = t1 - t0
     return {
-        "frames": len(fr), "overruns": sum(1 for x in fr if x > FRAME_MS / 1000.0),
-        "frames_run": frames_total, "overruns_run": overruns_total,
-        "frame_ms": stats_ms(fr), "release_jitter_ms": stats_ms(jitter[j0:j1]),
+        "frames": len(fr),
+        "overruns": sum(1 for x in fr if x > FRAME_MS / 1000.0),
+        "frames_run": frames_total,
+        "overruns_run": overruns_total,
+        "frame_ms": stats_ms(fr),
+        "release_jitter_ms": stats_ms(jitter[j0:j1]),
         "telemetry_msgs": sum(counts),
         "telemetry_agents_received": sum(1 for c in counts if c > 0),
         "telemetry_min_per_agent": min(counts) if counts else 0,
@@ -191,20 +203,28 @@ def agents_report(agents, snaps):
     sent = [m1[i] - m0[i] for i in range(len(agents))]
     lat = []
     for i, a in enumerate(agents):
-        lat.extend(a.act_latencies[a0[i]:a1[i]])
-    return {"actuation_msgs": sum(act),
-            "actuation_agents_received": sum(1 for c in act if c > 0),
-            "actuation_min_per_agent": min(act), "actuation_max_per_agent": max(act),
-            "telemetry_sent": sum(sent),
-            "telemetry_rate_hz_per_agent": sum(sent) / len(agents) / win,
-            "telemetry_bytes_mean": (sum(a.bytes_out for a in agents)
-                                     / max(1, sum(a.msgs_out for a in agents))),
-            "actuation_lat_ms": stats_ms(lat)}
+        lat.extend(a.act_latencies[a0[i] : a1[i]])
+    return {
+        "actuation_msgs": sum(act),
+        "actuation_agents_received": sum(1 for c in act if c > 0),
+        "actuation_min_per_agent": min(act),
+        "actuation_max_per_agent": max(act),
+        "telemetry_sent": sum(sent),
+        "telemetry_rate_hz_per_agent": sum(sent) / len(agents) / win,
+        "telemetry_bytes_mean": (
+            sum(a.bytes_out for a in agents)
+            / max(1, sum(a.msgs_out for a in agents))
+        ),
+        "actuation_lat_ms": stats_ms(lat),
+    }
 
 
 def agents_snap(agents):
-    return lambda: (time.monotonic(), [len(a.act_latencies) for a in agents],
-                    [a.msgs_out for a in agents])
+    return lambda: (
+        time.monotonic(),
+        [len(a.act_latencies) for a in agents],
+        [a.msgs_out for a in agents],
+    )
 
 
 def child_mqtt_core(n):
@@ -225,12 +245,27 @@ def child_mqtt_core(n):
     dt = CountingMissionDT()
     goals = {aid(i): goal(i, dom_of(i)) for i in range(n)}
     print("READY", flush=True)
-    sys.stdin.readline()                     # go
-    marks = Marks(lambda: (time.monotonic(), dict(dt.rx), len(dt.msg_latencies),
-                           len(dt.frame_compute), len(dt.release_jitter)))
+    sys.stdin.readline()  # go
+    marks = Marks(
+        lambda: (
+            time.monotonic(),
+            dict(dt.rx),
+            len(dt.msg_latencies),
+            len(dt.frame_compute),
+            len(dt.release_jitter),
+        )
+    )
     dt.run(RUN_S, goals=goals)
-    r = mission_report(n, marks.wait(), dt.rx, dt.msg_latencies, dt.frame_compute,
-                       dt.release_jitter, dt.frames, dt.frame_overruns)
+    r = mission_report(
+        n,
+        marks.wait(),
+        dt.rx,
+        dt.msg_latencies,
+        dt.frame_compute,
+        dt.release_jitter,
+        dt.frames,
+        dt.frame_overruns,
+    )
     r["transport"] = "paho-mqtt " + __import__("paho.mqtt").mqtt.__version__
     print(json.dumps(r), flush=True)
 
@@ -238,8 +273,11 @@ def child_mqtt_core(n):
 def child_mqtt_agents(n):
     """Agents process of E4: N VirtualAgent threads."""
     from mission_dt.agents import VirtualAgent
-    agents = [VirtualAgent(aid(i), domain=dom_of(i), duration_s=RUN_S + 2)
-              for i in range(n)]
+
+    agents = [
+        VirtualAgent(aid(i), domain=dom_of(i), duration_s=RUN_S + 2)
+        for i in range(n)
+    ]
     print("READY", flush=True)
     sys.stdin.readline()
     marks = Marks(agents_snap(agents))
@@ -253,10 +291,19 @@ def child_mqtt_agents(n):
 
 # ---- ROS 2 stack --------------------------------------------------------
 def ros_qos():
-    from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
-    return QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
-                      history=HistoryPolicy.KEEP_LAST, depth=1,
-                      durability=DurabilityPolicy.VOLATILE)
+    from rclpy.qos import (
+        DurabilityPolicy,
+        HistoryPolicy,
+        QoSProfile,
+        ReliabilityPolicy,
+    )
+
+    return QoSProfile(
+        reliability=ReliabilityPolicy.BEST_EFFORT,
+        history=HistoryPolicy.KEEP_LAST,
+        depth=1,
+        durability=DurabilityPolicy.VOLATILE,
+    )
 
 
 class RosMissionDT:
@@ -268,9 +315,14 @@ class RosMissionDT:
     loop of core.py. The agent domains are known from the start (the MQTT
     core learns them from the retained register messages before the run).
     """
-    def __init__(self, node, ids, dom, frame_ms=FRAME_MS, swarm=False, sep_m=12.0):
+
+    def __init__(
+        self, node, ids, dom, frame_ms=FRAME_MS, swarm=False, sep_m=12.0
+    ):
         from std_msgs.msg import String
+
         from mission_dt import model as md
+
         self.md, self.String = md, String
         self.P = md.Params(T_f=frame_ms / 1000.0, d_s=sep_m, separation=swarm)
         self.frame_s = self.P.T_f
@@ -278,7 +330,11 @@ class RosMissionDT:
         self.dom = dict(dom)
         self._lock = threading.Lock()
         self._pending = defaultdict(list)
-        self.msg_latencies, self.frame_compute, self.release_jitter = [], [], []
+        self.msg_latencies, self.frame_compute, self.release_jitter = (
+            [],
+            [],
+            [],
+        )
         self.frame_overruns = self.frames = 0
         self.stale_updates = self.dup_updates = self.avoid_events = 0
         self.bytes_in = 0
@@ -286,9 +342,16 @@ class RosMissionDT:
         self.goals = {}
         self.node = node
         q = ros_qos()
-        self.pub = {k: node.create_publisher(String, f"/mdt/{k}/actuation", q) for k in ids}
-        self.subs = [node.create_subscription(String, f"/mdt/{k}/telemetry",
-                                              partial(self._on_msg, k), q) for k in ids]
+        self.pub = {
+            k: node.create_publisher(String, f"/mdt/{k}/actuation", q)
+            for k in ids
+        }
+        self.subs = [
+            node.create_subscription(
+                String, f"/mdt/{k}/telemetry", partial(self._on_msg, k), q
+            )
+            for k in ids
+        ]
         self.timer = None
         self._t_timer = None
 
@@ -344,6 +407,7 @@ class RosMissionDT:
 def child_ros_core(n):
     import rclpy
     from rclpy.executors import SingleThreadedExecutor
+
     rclpy.init()
     node = rclpy.create_node("mission_dt")
     ids = [aid(i) for i in range(n)]
@@ -352,15 +416,30 @@ def child_ros_core(n):
     ex = SingleThreadedExecutor()
     ex.add_node(node)
     print("READY", flush=True)
-    sys.stdin.readline()                     # go
-    marks = Marks(lambda: (time.monotonic(), dict(dt.rx), len(dt.msg_latencies),
-                           len(dt.frame_compute), len(dt.release_jitter)))
+    sys.stdin.readline()  # go
+    marks = Marks(
+        lambda: (
+            time.monotonic(),
+            dict(dt.rx),
+            len(dt.msg_latencies),
+            len(dt.frame_compute),
+            len(dt.release_jitter),
+        )
+    )
     dt.start(goals)
     t_end = time.monotonic() + RUN_S
     while time.monotonic() < t_end:
         ex.spin_once(timeout_sec=0.05)
-    r = mission_report(n, marks.wait(), dt.rx, dt.msg_latencies, dt.frame_compute,
-                       dt.release_jitter, dt.frames, dt.frame_overruns)
+    r = mission_report(
+        n,
+        marks.wait(),
+        dt.rx,
+        dt.msg_latencies,
+        dt.frame_compute,
+        dt.release_jitter,
+        dt.frames,
+        dt.frame_overruns,
+    )
     r["transport"] = rclpy.get_rmw_implementation_identifier()
     ex.shutdown()
     node.destroy_node()
@@ -372,12 +451,18 @@ class _RosLink:
     """Stands in for the paho client of a VirtualAgent: telemetry goes to a
     ROS 2 publisher; registration and deregistration have no ROS 2 counterpart
     (the mission node knows the fleet) and are dropped."""
+
     def __init__(self, node, agent_id, on_act, String, qos):
         self.String = String
-        self.pub = node.create_publisher(String, f"/mdt/{agent_id}/telemetry", qos)
+        self.pub = node.create_publisher(
+            String, f"/mdt/{agent_id}/telemetry", qos
+        )
         self.sub = node.create_subscription(
-            String, f"/mdt/{agent_id}/actuation",
-            lambda m: on_act(None, None, SimpleNamespace(payload=m.data)), qos)
+            String,
+            f"/mdt/{agent_id}/actuation",
+            lambda m: on_act(None, None, SimpleNamespace(payload=m.data)),
+            qos,
+        )
 
     def publish(self, topic, payload=None, qos=0, retain=False):
         if topic.endswith("/telemetry"):
@@ -398,13 +483,16 @@ def child_ros_agents(n):
     import rclpy
     from rclpy.executors import SingleThreadedExecutor
     from std_msgs.msg import String
+
     from mission_dt.agents import VirtualAgent
 
     class RosAgent(VirtualAgent):
         def __init__(self, agent_id, domain, node, duration_s):
             threading.Thread.__init__(self, daemon=True)
             self._init_state(agent_id, domain, True, duration_s, True, 0.0)
-            self.cli = _RosLink(node, agent_id, self._on_act, String, ros_qos())
+            self.cli = _RosLink(
+                node, agent_id, self._on_act, String, ros_qos()
+            )
 
     rclpy.init()
     node = rclpy.create_node("mdt_agents")
@@ -416,12 +504,19 @@ def child_ros_agents(n):
     # wait for discovery: every telemetry and actuation topic matched
     t0 = time.monotonic()
     while time.monotonic() - t0 < 90:
-        if all(a.cli.pub.get_subscription_count() >= 1 and
-               a.cli.sub.get_publisher_count() >= 1 for a in agents):
+        if all(
+            a.cli.pub.get_subscription_count() >= 1
+            and a.cli.sub.get_publisher_count() >= 1
+            for a in agents
+        ):
             break
         time.sleep(0.2)
-    matched = sum(1 for a in agents if a.cli.pub.get_subscription_count() >= 1 and
-                  a.cli.sub.get_publisher_count() >= 1)
+    matched = sum(
+        1
+        for a in agents
+        if a.cli.pub.get_subscription_count() >= 1
+        and a.cli.sub.get_publisher_count() >= 1
+    )
     disc = time.monotonic() - t0
     print("READY", flush=True)
     sys.stdin.readline()
@@ -456,9 +551,14 @@ def ros_env():
     """Environment of `source $MDT_ROS_SETUP`, for the ROS 2 processes only."""
     global _ROS_ENV
     if _ROS_ENV is None:
-        out = subprocess.run(["bash", "-c", f"source {ROS_SETUP} >/dev/null 2>&1; env -0"],
-                             capture_output=True, check=True).stdout
-        env = dict(x.split("=", 1) for x in out.decode().split("\0") if "=" in x)
+        out = subprocess.run(
+            ["bash", "-c", f"source {ROS_SETUP} >/dev/null 2>&1; env -0"],
+            capture_output=True,
+            check=True,
+        ).stdout
+        env = dict(
+            x.split("=", 1) for x in out.decode().split("\0") if "=" in x
+        )
         env["ROS_DOMAIN_ID"] = ROS_DOMAIN_ID
         env["ROS_AUTOMATIC_DISCOVERY_RANGE"] = "LOCALHOST"
         if os.environ.get("MDT_E6_RMW"):
@@ -468,9 +568,14 @@ def ros_env():
 
 
 def spawn(role, n, env=None):
-    p = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), f"--{role}", str(n)],
-                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                         env=env, cwd=str(ROOT))
+    p = subprocess.Popen(
+        [sys.executable, str(Path(__file__).resolve()), f"--{role}", str(n)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        env=env,
+        cwd=str(ROOT),
+    )
     line = p.stdout.readline().strip()
     if line != "READY":
         p.kill()
@@ -509,11 +614,14 @@ def measure(groups, mark=()):
     out = {}
     for k in pids:
         cpu = c1[k] - c0[k]
-        out[k] = {"cpu_s": cpu, "cpu_pct": 100.0 * cpu / wall,
-                  "peak_rss_mib": sum(s.get("VmHWM", 0.0) for s in sts[k]),
-                  "rss_end_mib": sum(s.get("VmRSS", 0.0) for s in sts[k]),
-                  "threads": sum(s.get("Threads", 0) for s in sts[k]),
-                  "n_processes": len(pids[k])}
+        out[k] = {
+            "cpu_s": cpu,
+            "cpu_pct": 100.0 * cpu / wall,
+            "peak_rss_mib": sum(s.get("VmHWM", 0.0) for s in sts[k]),
+            "rss_end_mib": sum(s.get("VmRSS", 0.0) for s in sts[k]),
+            "threads": sum(s.get("Threads", 0) for s in sts[k]),
+            "n_processes": len(pids[k]),
+        }
         if pids1[k] != pids[k]:
             out[k]["pids_changed"] = 1
     harness = (hc1.user - hc0.user) + (hc1.system - hc0.system)
@@ -521,9 +629,11 @@ def measure(groups, mark=()):
 
 
 def totals(procs):
-    return {"cpu_pct": sum(p["cpu_pct"] for p in procs.values()),
-            "peak_rss_mib": sum(p["peak_rss_mib"] for p in procs.values()),
-            "rss_end_mib": sum(p["rss_end_mib"] for p in procs.values())}
+    return {
+        "cpu_pct": sum(p["cpu_pct"] for p in procs.values()),
+        "peak_rss_mib": sum(p["peak_rss_mib"] for p in procs.values()),
+        "rss_end_mib": sum(p["rss_end_mib"] for p in procs.values()),
+    }
 
 
 def finish(p, timeout=RUN_S + 30):
@@ -534,10 +644,15 @@ def finish(p, timeout=RUN_S + 30):
 
 def trial_mission_dt(n):
     if port_open(1883):
-        raise RuntimeError("a broker already listens on 127.0.0.1:1883; stop it, "
-                           "E5 starts its own broker for each trial")
-    broker = subprocess.Popen(["mosquitto", "-c", str(ROOT / "mosquitto.conf")],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        raise RuntimeError(
+            "a broker already listens on 127.0.0.1:1883; stop it, "
+            "E5 starts its own broker for each trial"
+        )
+    broker = subprocess.Popen(
+        ["mosquitto", "-c", str(ROOT / "mosquitto.conf")],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     t0 = time.monotonic()
     while not port_open(1883):
         if time.monotonic() - t0 > 10:
@@ -547,21 +662,33 @@ def trial_mission_dt(n):
     try:
         core = spawn("mqtt-core", n)
         ag = spawn("mqtt-agents", n)
-        time.sleep(1.0)                      # registration settle (as E4)
+        time.sleep(1.0)  # registration settle (as E4)
         send([ag, core], "go")
         time.sleep(WARMUP)
         procs, wall, hcpu = measure(
-            {"core": lambda: [core.pid], "agents": lambda: [ag.pid],
-             "broker": lambda: [broker.pid]},
-            mark=[lambda: send([core, ag], "mark")])
+            {
+                "core": lambda: [core.pid],
+                "agents": lambda: [ag.pid],
+                "broker": lambda: [broker.pid],
+            },
+            mark=[lambda: send([core, ag], "mark")],
+        )
         r_core, r_ag = finish(core), finish(ag)
     finally:
         broker.terminate()
         broker.wait(timeout=10)
-    return {"stack": "mission_dt", "n_agents": n, "window_s": wall,
-            "processes": procs, "total": totals(procs), "harness_cpu_pct": hcpu,
-            "mission": r_core, "agents": r_ag,
-            "transport": r_core.get("transport"), "broker": "mosquitto (mosquitto.conf)"}
+    return {
+        "stack": "mission_dt",
+        "n_agents": n,
+        "window_s": wall,
+        "processes": procs,
+        "total": totals(procs),
+        "harness_cpu_pct": hcpu,
+        "mission": r_core,
+        "agents": r_ag,
+        "transport": r_core.get("transport"),
+        "broker": "mosquitto (mosquitto.conf)",
+    }
 
 
 def trial_ros2(n):
@@ -573,12 +700,22 @@ def trial_ros2(n):
     time.sleep(WARMUP)
     procs, wall, hcpu = measure(
         {"core": lambda: [core.pid], "agents": lambda: [ag.pid]},
-        mark=[lambda: send([core, ag], "mark")])
+        mark=[lambda: send([core, ag], "mark")],
+    )
     r_core, r_ag = finish(core), finish(ag)
-    return {"stack": "ros2", "n_agents": n, "window_s": wall,
-            "processes": procs, "total": totals(procs), "harness_cpu_pct": hcpu,
-            "mission": r_core, "agents": r_ag, "transport": r_core.get("transport"),
-            "ros_distro": env.get("ROS_DISTRO"), "qos": "best_effort, keep_last 1, volatile"}
+    return {
+        "stack": "ros2",
+        "n_agents": n,
+        "window_s": wall,
+        "processes": procs,
+        "total": totals(procs),
+        "harness_cpu_pct": hcpu,
+        "mission": r_core,
+        "agents": r_ag,
+        "transport": r_core.get("transport"),
+        "ros_distro": env.get("ROS_DISTRO"),
+        "qos": "best_effort, keep_last 1, volatile",
+    }
 
 
 # ---- Gazebo stack -------------------------------------------------------
@@ -586,6 +723,7 @@ def gz_world(n):
     """SDF world: N box vehicles on the E4 goal grid, constant twist,
     odometry at 8.33 Hz; systems: Physics only at world level."""
     from mission_dt.agents import BASE_LAT, BASE_LON
+
     m = 111_320.0
     models = []
     for i in range(n):
@@ -593,7 +731,7 @@ def gz_world(n):
         lat, lon, alt = goal(i, d)
         x = (lon - BASE_LON) * m * math.cos(math.radians(BASE_LAT))
         y = (lat - BASE_LAT) * m
-        v = 12.0 if d == "aerial" else 2.0   # vmax of the kinematic agents
+        v = 12.0 if d == "aerial" else 2.0  # vmax of the kinematic agents
         models.append(f"""
   <model name="{aid(i)}"><pose>{x:.3f} {y:.3f} {alt:.1f} 0 0 0</pose>
     <link name="base_link">
@@ -614,7 +752,7 @@ def gz_world(n):
     <max_step_size>0.001</max_step_size><real_time_factor>1.0</real_time_factor>
   </physics>
   <gravity>0 0 0</gravity>
-  <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>{''.join(models)}
+  <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>{"".join(models)}
 </world>
 </sdf>
 """
@@ -622,8 +760,12 @@ def gz_world(n):
 
 def gz_version():
     try:
-        return subprocess.run(["gz", "sim", "--versions"], capture_output=True,
-                              text=True, timeout=30).stdout.strip()
+        return subprocess.run(
+            ["gz", "sim", "--versions"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -632,16 +774,21 @@ def child_gz_monitor(n):
     """gz-transport subscriber of the Gazebo stack: /world/<w>/stats (real-time
     factor) and every /model/<id>/odometry (output of each vehicle). Runs in its
     own process so that it ends with the trial."""
-    from gz.transport13 import Node
     from gz.msgs10.odometry_pb2 import Odometry
     from gz.msgs10.world_stats_pb2 import WorldStatistics
+    from gz.transport13 import Node
+
     node = Node()
     last, stats, odom = {}, [], defaultdict(int)
 
     def on_stats(msg):
-        last["s"] = (time.monotonic(), msg.sim_time.sec + msg.sim_time.nsec * 1e-9,
-                     msg.real_time.sec + msg.real_time.nsec * 1e-9, msg.iterations,
-                     msg.real_time_factor)
+        last["s"] = (
+            time.monotonic(),
+            msg.sim_time.sec + msg.sim_time.nsec * 1e-9,
+            msg.real_time.sec + msg.real_time.nsec * 1e-9,
+            msg.iterations,
+            msg.real_time_factor,
+        )
         stats.append(last["s"])
 
     def on_odom(k, msg):
@@ -678,7 +825,9 @@ def child_gz_monitor(n):
             t_renew = time.monotonic() + 5.0
     connect = time.monotonic() - t1
     print("READY", flush=True)
-    marks = Marks(lambda: (time.monotonic(), last.get("s"), dict(odom), len(stats)))
+    marks = Marks(
+        lambda: (time.monotonic(), last.get("s"), dict(odom), len(stats))
+    )
     snaps = marks.wait(DURATION + 60)
     if len(snaps) < 2 or snaps[0][1] is None:
         print(json.dumps({"error": "window marks missing"}), flush=True)
@@ -688,19 +837,32 @@ def child_gz_monitor(n):
     _, sim1, real1, it1, _ = l1
     counts = [o1.get(aid(i), 0) - o0.get(aid(i), 0) for i in range(n)]
     rtf_field = [x[4] for x in stats[s0:s1]]
-    print(json.dumps({
-        "rtf": (sim1 - sim0) / (real1 - real0),
-        "rtf_stats_mean": sum(rtf_field) / len(rtf_field) if rtf_field else None,
-        "rtf_stats_min": min(rtf_field) if rtf_field else None,
-        "sim_s": sim1 - sim0, "real_s": real1 - real0,
-        "steps_per_s": (it1 - it0) / (real1 - real0),
-        "step_ms": 1.0, "startup_s": startup, "odom_connect_s": connect,
-        "odom_subscriptions_renewed": renewed,
-        "odom_msgs": sum(counts),
-        "odom_models_received": sum(1 for c in counts if c > 0),
-        "odom_min_per_model": min(counts) if counts else 0,
-        "odom_max_per_model": max(counts) if counts else 0,
-        "odom_rate_hz_per_model": sum(counts) / n / (w1 - w0) if n else 0.0}), flush=True)
+    print(
+        json.dumps(
+            {
+                "rtf": (sim1 - sim0) / (real1 - real0),
+                "rtf_stats_mean": sum(rtf_field) / len(rtf_field)
+                if rtf_field
+                else None,
+                "rtf_stats_min": min(rtf_field) if rtf_field else None,
+                "sim_s": sim1 - sim0,
+                "real_s": real1 - real0,
+                "steps_per_s": (it1 - it0) / (real1 - real0),
+                "step_ms": 1.0,
+                "startup_s": startup,
+                "odom_connect_s": connect,
+                "odom_subscriptions_renewed": renewed,
+                "odom_msgs": sum(counts),
+                "odom_models_received": sum(1 for c in counts if c > 0),
+                "odom_min_per_model": min(counts) if counts else 0,
+                "odom_max_per_model": max(counts) if counts else 0,
+                "odom_rate_hz_per_model": sum(counts) / n / (w1 - w0)
+                if n
+                else 0.0,
+            }
+        ),
+        flush=True,
+    )
 
 
 def trial_gazebo(n):
@@ -710,14 +872,22 @@ def trial_gazebo(n):
     with open(sdf, "w") as fh:
         fh.write(gz_world(n))
     log = open(os.path.join(tmp, "gz.log"), "w")
-    gz = subprocess.Popen(["gz", "sim", "-s", "-r", "--headless-rendering", "-v", "1", sdf],
-                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    gz = subprocess.Popen(
+        ["gz", "sim", "-s", "-r", "--headless-rendering", "-v", "1", sdf],
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
     try:
-        mon = spawn("gz-monitor", n)         # READY once stats and odometry flow
+        mon = spawn("gz-monitor", n)  # READY once stats and odometry flow
         time.sleep(WARMUP)
         procs, wall, hcpu = measure(
-            {"gz_sim": lambda: descendants(gz.pid), "monitor": lambda: [mon.pid]},
-            mark=[lambda: send([mon], "mark")])
+            {
+                "gz_sim": lambda: descendants(gz.pid),
+                "monitor": lambda: [mon.pid],
+            },
+            mark=[lambda: send([mon], "mark")],
+        )
         g = finish(mon, timeout=60)
     finally:
         os.killpg(gz.pid, signal.SIGINT)
@@ -728,22 +898,39 @@ def trial_gazebo(n):
             gz.wait()
         log.close()
     monitor = procs.pop("monitor")
-    return {"stack": "gazebo", "n_agents": n, "window_s": wall,
-            "processes": procs, "total": totals(procs), "harness_cpu_pct": hcpu,
-            "monitor": monitor, "gazebo": g, "gz_sim_version": gz_version()}
+    return {
+        "stack": "gazebo",
+        "n_agents": n,
+        "window_s": wall,
+        "processes": procs,
+        "total": totals(procs),
+        "harness_cpu_pct": hcpu,
+        "monitor": monitor,
+        "gazebo": g,
+        "gz_sim_version": gz_version(),
+    }
 
 
-TRIALS = {"mission_dt": trial_mission_dt, "ros2": trial_ros2, "gazebo": trial_gazebo}
-CHILDREN = {"--mqtt-core": child_mqtt_core, "--mqtt-agents": child_mqtt_agents,
-            "--ros-core": child_ros_core, "--ros-agents": child_ros_agents,
-            "--gz-monitor": child_gz_monitor}
+TRIALS = {
+    "mission_dt": trial_mission_dt,
+    "ros2": trial_ros2,
+    "gazebo": trial_gazebo,
+}
+CHILDREN = {
+    "--mqtt-core": child_mqtt_core,
+    "--mqtt-agents": child_mqtt_agents,
+    "--ros-core": child_ros_core,
+    "--ros-agents": child_ros_agents,
+    "--gz-monitor": child_gz_monitor,
+}
 
 
 def env_info():
     out = {"python": platform.python_version()}
     try:
-        out["mosquitto"] = subprocess.run(["mosquitto", "-h"], capture_output=True,
-                                          text=True).stdout.splitlines()[0]
+        out["mosquitto"] = subprocess.run(
+            ["mosquitto", "-h"], capture_output=True, text=True
+        ).stdout.splitlines()[0]
     except (OSError, IndexError):
         pass
     return out
@@ -760,8 +947,11 @@ if __name__ == "__main__":
         args = args[2:]
     sizes = [int(x) for x in args] or [10, 50, 100]
     if not affinity_ok():
-        print("warning: run E5 under `taskset -c 0` (current affinity "
-              f"{sorted(os.sched_getaffinity(0))})", flush=True)
+        print(
+            "warning: run E5 under `taskset -c 0` (current affinity "
+            f"{sorted(os.sched_getaffinity(0))})",
+            flush=True,
+        )
     os.makedirs(RES, exist_ok=True)
     info = env_info()
     out = []
@@ -772,18 +962,27 @@ if __name__ == "__main__":
             r.update(info, cpu_affinity=sorted(os.sched_getaffinity(0)))
             out.append(r)
             json.dump(out, open(f"{RES}/e5_comparison.json", "w"), indent=1)
-            line = "  ".join(f"{k}={v['cpu_pct']:.1f}%/{v['peak_rss_mib']:.1f}MiB"
-                             for k, v in r["processes"].items())
+            line = "  ".join(
+                f"{k}={v['cpu_pct']:.1f}%/{v['peak_rss_mib']:.1f}MiB"
+                for k, v in r["processes"].items()
+            )
             extra = ""
             if "mission" in r:
                 m = r["mission"]
-                extra = (f" frames={m.get('frames')} overruns={m.get('overruns')} "
-                         f"rx_agents={m.get('telemetry_agents_received')}/{n} "
-                         f"min_rx={m.get('telemetry_min_per_agent')}")
+                extra = (
+                    f" frames={m.get('frames')} overruns={m.get('overruns')} "
+                    f"rx_agents={m.get('telemetry_agents_received')}/{n} "
+                    f"min_rx={m.get('telemetry_min_per_agent')}"
+                )
             if "gazebo" in r:
-                extra = (f" RTF={r['gazebo']['rtf']:.3f} "
-                         f"odom_models={r['gazebo']['odom_models_received']}/{n}")
-            print(f"     {line}  total={r['total']['cpu_pct']:.1f}%/"
-                  f"{r['total']['peak_rss_mib']:.1f}MiB{extra}", flush=True)
+                extra = (
+                    f" RTF={r['gazebo']['rtf']:.3f} "
+                    f"odom_models={r['gazebo']['odom_models_received']}/{n}"
+                )
+            print(
+                f"     {line}  total={r['total']['cpu_pct']:.1f}%/"
+                f"{r['total']['peak_rss_mib']:.1f}MiB{extra}",
+                flush=True,
+            )
             time.sleep(3)
     print("done")

@@ -1,0 +1,92 @@
+# Checks of every push and pull request (decisions D39 and D41).
+# quality: PEP 8 formatting, lint and types; tests: unit and property
+# tests on Linux, Windows and macOS; integration: the core, the agents
+# and the X0 quick runs against a Mosquitto broker on Linux.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  quality:
+    name: Format, lint and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Formatting (PEP 8, Ruff)
+        run: ruff format --check .
+      - name: Lint (Ruff)
+        run: ruff check .
+      - name: Types (mypy)
+        run: mypy
+
+  tests:
+    name: Unit and property tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Unit and property tests
+        run: >-
+          python -m pytest -m "unit or property"
+          --cov --cov-report=term --cov-report=xml
+
+  integration:
+    name: Integration tests (Mosquitto)
+    runs-on: ubuntu-latest
+    env:
+      MDT_REQUIRE_BROKER: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install Mosquitto
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto
+      # On the hosted runner, mosquitto started by hand could not open
+      # the repository's mosquitto.conf. The service reads its own
+      # /etc/mosquitto/conf.d instead, so the repository's settings
+      # (listener 127.0.0.1:1883, anonymous access, TCP_NODELAY) go there.
+      - name: Start the broker of the experiments
+        run: |
+          sudo install -m 644 mosquitto.conf \
+            /etc/mosquitto/conf.d/mission-dt.conf
+          sudo systemctl restart mosquitto
+          systemctl is-active mosquitto
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Integration tests
+        run: python -m pytest -m integration
