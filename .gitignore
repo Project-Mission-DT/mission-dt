@@ -17,3 +17,15 @@ venv/
 /doc/mission_dt_sbesc2026.tex
 /doc/MissionDT_Slides_v01.pptx
 /doc/MissionDT_Manual_v01.docx
+
+# Development tools and quick runs (package P0)
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+results/scratch/

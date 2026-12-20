@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+
+from mission_dt.bench.cli import main
+
+TRIAL_MODULE = """
+from mission_dt.bench.records import TrialOutput
+
+def trial(params, method, seed):
+    return TrialOutput(metrics={"value": float(params["n"] * seed)})
+"""
+
+SPEC = """
+[experiment]
+id = "CLI"
+trial = "cli_trials_for_test:trial"
+
+[factors]
+n = [1, 2]
+
+[methods]
+names = ["only"]
+
+[seeds]
+evaluation = [1, 2]
+
+[[metrics]]
+name = "value"
+limit = {limit}
+
+[quick]
+seeds = {{ evaluation = [1] }}
+"""
+
+
+@pytest.fixture
+def spec_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    (tmp_path / "cli_trials_for_test.py").write_text(
+        textwrap.dedent(TRIAL_MODULE), encoding="utf-8"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    sys.modules.pop("cli_trials_for_test", None)
+
+    def make(limit: float) -> Path:
+        path = tmp_path / f"spec_{int(limit)}.toml"
+        path.write_text(SPEC.format(limit=limit), encoding="utf-8")
+        return path
+
+    return make
+
+
+def test_run_report_and_check(
+    spec_file, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results"
+    assert main(["run", str(spec_file(100)), "--out", str(out)]) == 0
+    run_dirs = list((out / "CLI").iterdir())
+    assert len(run_dirs) == 1
+    run_dir = run_dirs[0]
+    assert (run_dir / "report.md").exists()
+    assert main(["report", str(run_dir)]) == 0
+    assert "## Summaries" in capsys.readouterr().out
+    assert main(["check", str(run_dir)]) == 0
+    assert "PASS" in capsys.readouterr().out
+    assert main(["check", str(run_dir), "--baseline", str(run_dir)]) == 0
+
+
+def test_run_fails_when_a_limit_breaks(spec_file, tmp_path: Path) -> None:
+    out = tmp_path / "results"
+    assert main(["run", str(spec_file(1)), "--out", str(out)]) == 1
+    run_dir = next((out / "CLI").iterdir())
+    assert main(["check", str(run_dir)]) == 1
+
+
+def test_quick_run_uses_overrides(spec_file, tmp_path: Path) -> None:
+    out = tmp_path / "scratch"
+    args = ["run", str(spec_file(100)), "--quick", "--out", str(out)]
+    assert main(args) == 0
+    run_dir = next((out / "CLI").iterdir())
+    lines = (run_dir / "trials.jsonl").read_text().splitlines()
+    assert len(lines) == 2  # 2 configurations x 1 seed
+
+
+def test_resume(spec_file, tmp_path: Path) -> None:
+    run_dir = tmp_path / "resumed"
+    args = ["run", str(spec_file(100)), "--resume", str(run_dir)]
+    assert main(args) == 0
+    assert main(args) == 0
+    lines = (run_dir / "trials.jsonl").read_text().splitlines()
+    assert len(lines) == 4
+
+
+def test_bad_spec_returns_2(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.toml"
+    bad.write_text("[experiment]\nid = 'x'\n", encoding="utf-8")
+    assert main(["run", str(bad)]) == 2

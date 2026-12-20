@@ -1,0 +1,54 @@
+# X0, part E4: CPU and memory of the core process (E4 of Paper 1).
+# POSIX only: run it on Linux or inside WSL2.
+
+[experiment]
+id = "X0-E4"
+title = "CPU and peak memory of the core process (E4 of Paper 1)"
+question = "Does the core keep the resource footprint of Paper 1?"
+trial = "experiments.x0:e4_resources"
+
+[parameters]
+duration_s = 30.0
+
+[factors]
+n_agents = [0, 10, 50, 100]
+
+[methods]
+names = ["core"]
+
+[seeds]
+evaluation = [1, 2, 3, 4, 5]
+calibration = []
+
+[execution]
+pause_s = 2.0
+
+[analysis]
+rules = [
+    "Unit of analysis: one trial (one 30 s run of the core process).",
+    "The agents of E4 run in a second process and are not seeded; the metrics measure the core process only.",
+    "Pass: overruns = 0 in every trial.",
+    "Regression check against a baseline run: medians may not worsen by more than 20%.",
+]
+
+[[metrics]]
+name = "cpu_pct"
+unit = "%"
+
+[[metrics]]
+name = "peak_rss_mib"
+unit = "MiB"
+
+[[metrics]]
+name = "frames"
+better = "none"
+
+[[metrics]]
+name = "overruns"
+limit = 0
+
+[quick]
+parameters = { duration_s = 3.0 }
+factors = { n_agents = [0, 5] }
+seeds = { evaluation = [1] }
+execution = { pause_s = 0.5 }

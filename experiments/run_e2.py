@@ -29,6 +29,7 @@ import statistics as st
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mission_dt.agents import (
@@ -36,6 +37,7 @@ from mission_dt.agents import (
     BASE_LON,
     RESULT_RATE_FIELD,
     VirtualAgent,
+    derive_seed,
     publish_all_requested,
 )
 from mission_dt.core import MissionDT
@@ -51,7 +53,15 @@ def pctl(v, p):
     return s[min(len(s) - 1, int(p / 100.0 * len(s)))] if s else None
 
 
-def run_e2(n_agents, duration=40.0, radius_m=40.0, sep_m=12.0, decimate=True):
+def run_e2(
+    n_agents: int,
+    duration: float = 40.0,
+    radius_m: float = 40.0,
+    sep_m: float = 12.0,
+    decimate: bool = True,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """E2 trial; seed makes the agents reproducible (None: unseeded)."""
     dt = MissionDT(swarm=True, sep_m=sep_m)
     agents, goals = [], {}
     for i in range(n_agents):
@@ -65,6 +75,7 @@ def run_e2(n_agents, duration=40.0, radius_m=40.0, sep_m=12.0, decimate=True):
         dom = "aerial" if i % 2 else "surface"
         a = VirtualAgent(
             f"sw{i:03d}",
+            seed=derive_seed(seed, i),
             domain=dom,
             duration_s=duration + 2,
             decimate=decimate,

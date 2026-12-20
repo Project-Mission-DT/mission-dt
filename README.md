@@ -32,10 +32,11 @@ All versions: [10.5281/zenodo.25419446](https://doi.org/10.5281/zenodo.25419446)
 8. [Measurements](#measurements)
 9. [Results](#results)
 10. [Tests](#tests)
-11. [Repository layout](#repository-layout)
-12. [Connecting real vehicles](#connecting-real-vehicles)
-13. [Citation](#citation)
-14. [License](#license)
+11. [Development](#development)
+12. [Repository layout](#repository-layout)
+13. [Connecting real vehicles](#connecting-real-vehicles)
+14. [Citation](#citation)
+15. [License](#license)
 
 ## Model
 | Element | Definition | Code |
@@ -401,23 +402,47 @@ messages by about 40 ms on Linux.
 
 ## Tests
 ```bash
-python -m pytest tests
+python -m pip install -e ".[dev]"
+python -m pytest -m "unit or property"   # no broker needed
+python -m pytest -m integration          # needs Mosquitto on 127.0.0.1:1883
 ```
-| Test | Check |
-|---|---|
-| `tests/test_equivalence.py` | Replays the same telemetry through the original core (`core_orig.py`) and through `Γ` of `model.py` and compares states and commands frame by frame (missing, duplicate, and reordered messages; separation; agents without telemetry). |
-| `tests/test_model.py` | Desk check of `Γ` on the scenario of Section II of the paper (3 agents, 5 frames): reordered messages, dead reckoning, an agent with no state, and an exact tie in the nearest neighbor. |
+| Group | Folder | Check |
+|---|---|---|
+| unit | `tests/test_equivalence.py` | Replays the same telemetry through the original core (`core_orig.py`) and through `Γ` of `model.py` and compares states and commands frame by frame (missing, duplicate, and reordered messages; separation; agents without telemetry). |
+| unit | `tests/test_model.py` | Desk check of `Γ` on the scenario of Section II of the paper (3 agents, 5 frames): reordered messages, dead reckoning, an agent with no state, and an exact tie in the nearest neighbor. |
+| unit | `tests/unit/` | Experiment base (specifications, runner, statistics, reports), seeded agents, X0 trial functions, and the AsyncAPI description against the code. |
+| property | `tests/property/` | Properties of `Γ` under random loss, delay, duplication and reordering (Hypothesis), and of the channel models. |
+| integration | `tests/integration/` | The core and seeded agents over MQTT, and quick runs of X0 through the runner. |
+
+## Development
+Phase 2 code follows PEP 8 and is checked by Ruff, mypy and pytest on
+every push and pull request (GitHub Actions). Experiments run through the
+experiment base, one trial per seeded mission run:
+```bash
+python -m mission_dt.bench run experiments/specs/x0-e1.toml --quick
+```
+Setup, checks, experiments, the branch and pull-request workflow, and the
+reference machine are described in [`doc/development.md`](doc/development.md);
+architecture decisions are in [`doc/adr/`](doc/adr/) and the MQTT contract
+in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 
 ## Repository layout
 | Path | Content |
 |---|---|
 | `mission_dt/` | `model.py` (`Γ` and its functions), `core.py` (MQTT I/O and frame loop), `agents.py` (virtual agents), `mavlink_adapter.py` (MAVLink-to-MQTT adapter of a physical agent), `core_orig.py` (core of the submitted version) |
+| `mission_dt/bench/` | Experiment base: specifications, runner, trial-level statistics, reports, machine description, channel models |
+| `experiments/specs/` | Experiment specifications (TOML); `x0.py` holds the X0 trial functions |
 | `experiments/` | `run_e1.py` (E1 and the publication-rate measurement), `run_e2.py` (E2), `run_e3.py` (E3), `run_e4.py` (E4), `run_e5.py` (E5), `run_e6.py` (E6), `aggregate.py`, `paper_figures.py`, `make_figures.py`, `demo_mission.py`, `staged_photo.py`, `panel.py`, `clear_retained.py` |
 | `viz/` | 3D mission view (Ursina) |
 | `configs/` | Mission configuration files; `sitl_boat.parm` (ArduRover SITL defaults of E6) |
 | `results/` | Raw data of every run (JSON), `summary.json` and `summary.md`, logs; see `results/README.md` |
 | `doc/figures/` | PNGs and values of Figs. 3, 5, and 6 |
-| `tests/` | Equivalence test and desk check |
+| `tests/` | Unit, property and integration tests (see [Tests](#tests)) |
+| `doc/adr/` | Architecture decision records |
+| `doc/asyncapi/` | AsyncAPI description of the MQTT contract |
+| `doc/development.md` | Development guide |
+| `pyproject.toml` | Project metadata, dependencies and tool settings |
+| `.github/workflows/ci.yml` | Continuous integration |
 | `mosquitto.conf` | Broker configuration of the paper runs |
 | `run_mission.sh` | Launcher (broker, mission, 3D view) |
 | `run_all.sh` | Experiment battery (E1 to E4, the publication-rate measurement, and diagnostic figures) |

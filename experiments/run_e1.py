@@ -21,6 +21,7 @@ import json
 import statistics as st
 import sys
 import time
+from typing import Any
 
 sys.path.insert(
     0, str(__import__("pathlib").Path(__file__).resolve().parent.parent)
@@ -30,6 +31,7 @@ from mission_dt.agents import (
     BASE_LON,
     RESULT_RATE_FIELD,
     VirtualAgent,
+    derive_seed,
 )
 from mission_dt.core import MissionDT
 
@@ -46,8 +48,17 @@ def pctl(v, p):
     return s[min(len(s) - 1, int(p / 100.0 * len(s)))]
 
 
-def run_trial(n_agents, duration=30.0, decimate=True, mix_aerial=True):
-    """decimate=True: agents publish at 8.33 Hz; False: every 50 Hz sample."""
+def run_trial(
+    n_agents: int,
+    duration: float = 30.0,
+    decimate: bool = True,
+    mix_aerial: bool = True,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """decimate=True: agents publish at 8.33 Hz; False: every 50 Hz sample.
+
+    seed: integer for reproducible agents (None: unseeded, as in Paper 1).
+    """
     gc.collect()
     seeded = [0]
     dt = MissionDT(
@@ -60,6 +71,7 @@ def run_trial(n_agents, duration=30.0, decimate=True, mix_aerial=True):
         dom = "aerial" if (mix_aerial and i % 2) else "surface"
         a = VirtualAgent(
             f"ag{i:03d}",
+            seed=derive_seed(seed, i),
             domain=dom,
             decimate=decimate,
             duration_s=duration + 2,

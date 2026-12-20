@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -99,7 +100,8 @@ def child_agents(n):
     print("DONE", flush=True)
 
 
-def trial(n):
+def trial(n: int) -> dict[str, Any]:
+    """Run the core and n agents in two processes; return E4 metrics."""
     py = sys.executable
     me = str(Path(__file__).resolve())
     core = subprocess.Popen(

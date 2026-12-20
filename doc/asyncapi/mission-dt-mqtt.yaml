@@ -1,0 +1,209 @@
+asyncapi: 3.0.0
+info:
+  title: Mission-DT MQTT contract
+  version: 1.0.0
+  description: |
+    Messages between the vehicles (virtual agents, or physical vehicles
+    through the MAVLink-to-MQTT adapter) and the Mission-DT core.
+    This is the contract of Paper 1 (tag v1.0-sbesc2026), described as it
+    stands, with no change. Topic, QoS and payload changes are recorded
+    here and in a decision record (doc/adr) in the package that makes them.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+defaultContentType: application/json
+
+servers:
+  local:
+    host: 127.0.0.1:1883
+    protocol: mqtt
+    protocolVersion: "5"
+    description: Mosquitto broker of the experiments (mosquitto.conf).
+
+channels:
+  telemetry:
+    address: missiondt/agents/{agentId}/telemetry
+    description: Telemetry z_k^t of one vehicle, newest message only.
+    parameters:
+      agentId:
+        $ref: "#/components/parameters/agentId"
+    messages:
+      telemetry:
+        $ref: "#/components/messages/Telemetry"
+  actuation:
+    address: missiondt/agents/{agentId}/actuation
+    description: Command u_k^t from the core to one vehicle, once per frame.
+    parameters:
+      agentId:
+        $ref: "#/components/parameters/agentId"
+    messages:
+      actuation:
+        $ref: "#/components/messages/Actuation"
+  register:
+    address: missiondt/agents/{agentId}/register
+    description: |
+      Retained registration of one vehicle. An empty retained message
+      removes the registration when the vehicle leaves.
+    parameters:
+      agentId:
+        $ref: "#/components/parameters/agentId"
+    messages:
+      register:
+        $ref: "#/components/messages/Register"
+
+operations:
+  sendTelemetry:
+    action: send
+    summary: A vehicle publishes its telemetry (8.33 Hz by default).
+    channel:
+      $ref: "#/channels/telemetry"
+    bindings:
+      mqtt:
+        qos: 0
+        retain: false
+        bindingVersion: 0.2.0
+  receiveTelemetry:
+    action: receive
+    summary: The core collects telemetry once per 125 ms frame.
+    channel:
+      $ref: "#/channels/telemetry"
+  sendActuation:
+    action: send
+    summary: The core publishes one command per vehicle and frame.
+    channel:
+      $ref: "#/channels/actuation"
+    bindings:
+      mqtt:
+        qos: 0
+        retain: false
+        bindingVersion: 0.2.0
+  receiveActuation:
+    action: receive
+    summary: A vehicle applies the newest command.
+    channel:
+      $ref: "#/channels/actuation"
+  sendRegister:
+    action: send
+    summary: A vehicle registers its domain and kind (retained, QoS 1).
+    channel:
+      $ref: "#/channels/register"
+    bindings:
+      mqtt:
+        qos: 1
+        retain: true
+        bindingVersion: 0.2.0
+  receiveRegister:
+    action: receive
+    summary: The core learns the domain and kind of each vehicle.
+    channel:
+      $ref: "#/channels/register"
+
+components:
+  parameters:
+    agentId:
+      description: Vehicle identifier, unique in the mission (e.g. ag007).
+
+  messages:
+    Telemetry:
+      name: Telemetry
+      payload:
+        type: object
+        additionalProperties: false
+        required: [t_pub, seq, gps, att, vel, imu, mag, baro, vb, ib]
+        properties:
+          t_pub:
+            type: number
+            description: Publication time, Unix seconds.
+          seq:
+            type: integer
+            minimum: 0
+            description: Sequence number of the vehicle, increasing.
+          gps:
+            type: array
+            items: { type: number }
+            minItems: 3
+            maxItems: 3
+            description: Latitude (deg), longitude (deg), altitude (m).
+          att:
+            type: array
+            items: { type: number }
+            minItems: 3
+            maxItems: 3
+            description: Roll, pitch, yaw (rad).
+          vel:
+            type: array
+            items: { type: number }
+            minItems: 3
+            maxItems: 3
+            description: Body velocity u, v, w (m/s).
+          imu:
+            type: array
+            items: { type: number }
+            minItems: 6
+            maxItems: 6
+            description: Accelerations (m/s^2) and angular rates (rad/s).
+          mag:
+            type: array
+            items: { type: number }
+            minItems: 3
+            maxItems: 3
+            description: Magnetic field (uT).
+          baro:
+            type: array
+            items: { type: number }
+            minItems: 2
+            maxItems: 2
+            description: Pressure (Pa) and temperature (degC).
+          vb:
+            type: number
+            description: Battery voltage (V).
+          ib:
+            type: number
+            description: Battery current (A).
+    Actuation:
+      name: Actuation
+      payload:
+        type: object
+        additionalProperties: false
+        required: [tau, alpha, t_pub]
+        properties:
+          tau:
+            type: number
+            minimum: 0
+            maximum: 1
+            description: Thrust command, fraction of the maximum speed.
+          alpha:
+            type: number
+            minimum: -1
+            maximum: 1
+            description: Turn command.
+          climb:
+            type: number
+            minimum: -1
+            maximum: 1
+            description: Climb command (aerial vehicles only).
+          t_pub:
+            type: number
+            description: Publication time, Unix seconds.
+          avoid:
+            type: boolean
+            description: True when the separation rule produced the command.
+          trig_t:
+            type: number
+            description: t_pub of the neighbour telemetry that triggered it.
+          trig_id:
+            type: string
+            description: Identifier of that neighbour.
+    Register:
+      name: Register
+      payload:
+        type: object
+        additionalProperties: false
+        required: [domain, kind]
+        properties:
+          domain:
+            type: string
+            enum: [aerial, surface]
+          kind:
+            type: string
+            enum: [virtual, physical]

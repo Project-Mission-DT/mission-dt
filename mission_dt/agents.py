@@ -35,9 +35,25 @@ def publish_all_requested(argv):
 BASE_LAT, BASE_LON = -30.0577, -51.1729  # Porto Alegre test area
 
 
+def derive_seed(base_seed, index):
+    """Seed of agent number ``index`` in a trial seeded with ``base_seed``.
+
+    Returns None when ``base_seed`` is None (unseeded run, as in Paper 1).
+    Distinct agents of one trial get distinct seeds while index < 100000.
+    """
+    if base_seed is None:
+        return None
+    return int(base_seed) * 100_000 + int(index)
+
+
 class VirtualAgent(threading.Thread):
-    """decimate=True publishes one of every PUBLISH_EVERY samples (8.33 Hz) and
-    decimate=False every 50 Hz sample; publish_every (6 or 1) overrides decimate."""
+    """Emulated aerial or surface vehicle that talks MQTT like a real one.
+
+    decimate=True publishes one of every PUBLISH_EVERY samples (8.33 Hz)
+    and decimate=False every 50 Hz sample; publish_every (6 or 1)
+    overrides decimate. seed makes the start position, heading, sensor
+    noise and simulated loss reproducible (None: unseeded).
+    """
 
     def __init__(
         self,
@@ -49,12 +65,13 @@ class VirtualAgent(threading.Thread):
         jitter=True,
         loss=0.0,
         publish_every=None,
+        seed=None,
     ):
         super().__init__(daemon=True)
         if publish_every is None:
             publish_every = PUBLISH_EVERY if decimate else 1
         self._init_state(
-            agent_id, domain, publish_every, duration_s, jitter, loss
+            agent_id, domain, publish_every, duration_s, jitter, loss, seed
         )
 
         self.cli = mqtt.Client(
@@ -77,11 +94,22 @@ class VirtualAgent(threading.Thread):
 
     # state of the emulated vehicle and metrics, independent of the transport
     # (E5 reuses it with a ROS 2 transport, experiments/run_e5.py).
-    # publish_every: 6 (8.33 Hz) or 1 (50 Hz); True and False stand for 6 and 1.
+    # publish_every: 6 (8.33 Hz) or 1 (50 Hz); True and False stand for
+    # 6 and 1. seed: integer for a reproducible agent, None for unseeded.
     def _init_state(
-        self, agent_id, domain, publish_every, duration_s, jitter, loss
+        self,
+        agent_id,
+        domain,
+        publish_every,
+        duration_s,
+        jitter,
+        loss,
+        seed=None,
     ):
         self.aid, self.domain = agent_id, domain
+        # one generator per agent: start state, sensor noise, simulated loss
+        self.seed = seed
+        self.rng = random.Random(seed)
         if isinstance(publish_every, bool):
             publish_every = PUBLISH_EVERY if publish_every else 1
         self.publish_every = int(publish_every)
@@ -91,10 +119,10 @@ class VirtualAgent(threading.Thread):
         self.duration = duration_s
         self.jitter = jitter
         # physical state (ground truth of the emulated vehicle)
-        self.lat = BASE_LAT + random.uniform(-1e-3, 1e-3)
-        self.lon = BASE_LON + random.uniform(-1e-3, 1e-3)
+        self.lat = BASE_LAT + self.rng.uniform(-1e-3, 1e-3)
+        self.lon = BASE_LON + self.rng.uniform(-1e-3, 1e-3)
         self.alt = 0.0 if domain == "surface" else 10.0
-        self.yaw = random.uniform(-math.pi, math.pi)
+        self.yaw = self.rng.uniform(-math.pi, math.pi)
         self.speed = 0.0
         self.vb = 18.5
         self.tau, self.alpha, self.climb = 0.0, 0.0, 0.0
@@ -104,7 +132,8 @@ class VirtualAgent(threading.Thread):
         self.t_first_pub = None  # publication window (rates use it)
         self.t_last_pub = None
         self.act_latencies = []  # DT actuation publish -> agent apply (s)
-        self.swarm_latencies = []  # neighbor telemetry pub -> corrective actuation here (s)
+        # neighbor telemetry pub -> corrective actuation here (s)
+        self.swarm_latencies = []
 
     # actuation u_k^t from the Mission-DT (two-way channel: DT -> twin)
     def _on_act(self, cli, ud, msg):
@@ -135,7 +164,7 @@ class VirtualAgent(threading.Thread):
         self.vb -= 0.00005 * (1 + self.tau) * dt * 60
 
     def _telemetry(self):
-        n = (lambda s: random.gauss(0, s)) if self.jitter else (lambda s: 0)
+        n = (lambda s: self.rng.gauss(0, s)) if self.jitter else (lambda s: 0)
         return {
             "t_pub": time.time(),
             "seq": self.seq,
@@ -170,7 +199,7 @@ class VirtualAgent(threading.Thread):
             self.truth_log.append((time.time(), self.lat, self.lon, self.yaw))
             if tick % decim == 0:
                 self.seq += 1
-                if self.loss > 0.0 and random.random() < self.loss:
+                if self.loss > 0.0 and self.rng.random() < self.loss:
                     self.lost_msgs += 1  # dropped by the "network"
                 else:
                     p = json.dumps(self._telemetry())

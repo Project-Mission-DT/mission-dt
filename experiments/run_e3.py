@@ -27,6 +27,7 @@ import statistics as st
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -36,6 +37,7 @@ from mission_dt.agents import (
     PUBLISH_ALL_FLAGS,
     RESULT_RATE_FIELD,
     VirtualAgent,
+    derive_seed,
     publish_all_requested,
 )
 from mission_dt.core import MissionDT
@@ -88,13 +90,21 @@ def pctl(v, p):
     return s[min(len(s) - 1, int(p / 100.0 * len(s)))] if s else None
 
 
-def run_e3(loss, n_agents=10, duration=30.0, decimate=True):
+def run_e3(
+    loss: float,
+    n_agents: int = 10,
+    duration: float = 30.0,
+    decimate: bool = True,
+    seed: int | None = None,
+) -> dict[str, Any]:
+    """E3 trial; seed makes noise and loss reproducible (None: unseeded)."""
     dt = LoggingDT()
     agents, goals = [], {}
     for i in range(n_agents):
         dom = "aerial" if i % 2 else "surface"
         a = VirtualAgent(
             f"fd{i:02d}",
+            seed=derive_seed(seed, i),
             domain=dom,
             duration_s=duration + 2,
             loss=loss,
