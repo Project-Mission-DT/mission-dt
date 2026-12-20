@@ -110,10 +110,18 @@ def installed_packages() -> dict[str, str]:
     return dict(sorted(packages.items()))
 
 
+# Folder of run outputs, from the top of the repository. Its files are
+# not code, and the outputs of earlier parts of a run are still uncommitted
+# when later parts start, so the dirty check leaves it out.
+RESULTS_DIR = "results"
+
+
 def git_state(root: str | Path | None = None) -> dict[str, Any]:
     """Commit and working-tree state of the repository at ``root``.
 
-    Returns ``{"commit": None}`` when git or the repository is absent.
+    ``dirty`` is true when a file outside ``results/`` differs from the
+    commit or is not tracked (ignored files do not count). Returns
+    ``{"commit": None}`` when git or the repository is absent.
     """
     cwd = Path(root) if root is not None else Path.cwd()
 
@@ -134,7 +142,16 @@ def git_state(root: str | Path | None = None) -> dict[str, Any]:
     commit = git("rev-parse", "HEAD")
     if commit is None:
         return {"commit": None}
-    status = git("status", "--porcelain") or ""
+    status = (
+        git(
+            "status",
+            "--porcelain",
+            "--",
+            ":(top)",
+            f":(top,exclude){RESULTS_DIR}",
+        )
+        or ""
+    )
     return {
         "commit": commit,
         "branch": git("rev-parse", "--abbrev-ref", "HEAD"),

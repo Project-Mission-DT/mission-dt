@@ -3,6 +3,8 @@ from __future__ import annotations
 import getpass
 import json
 import platform
+import shutil
+import subprocess
 from importlib import metadata
 from pathlib import Path
 
@@ -77,3 +79,55 @@ def test_git_state_inside_the_repository() -> None:
         return
     assert len(state["commit"]) == 40
     assert isinstance(state["dirty"], bool)
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            *args,
+        ],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_git_state_dirty_ignores_the_results_folder(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "code.py").write_text("x = 1\n", encoding="utf-8")
+    (repo / ".gitignore").write_text("ignored/\n", encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "first")
+    assert machine.git_state(repo)["dirty"] is False
+
+    # Outputs of an earlier part of a run, and ignored files, do not count.
+    (repo / "results" / "X0-E1" / "run").mkdir(parents=True)
+    (repo / "results" / "X0-E1" / "run" / "report.md").write_text(
+        "r", encoding="utf-8"
+    )
+    (repo / "ignored").mkdir()
+    (repo / "ignored" / "cache").write_text("c", encoding="utf-8")
+    assert machine.git_state(repo)["dirty"] is False
+
+    # The same holds when the run starts in a subfolder.
+    assert machine.git_state(repo / "src")["dirty"] is False
+
+    # An untracked file elsewhere counts.
+    (repo / "src" / "new.py").write_text("y = 2\n", encoding="utf-8")
+    assert machine.git_state(repo)["dirty"] is True
+    assert machine.git_state(repo / "src")["dirty"] is True
+    (repo / "src" / "new.py").unlink()
+
+    # A change to a tracked file counts.
+    (repo / "src" / "code.py").write_text("x = 2\n", encoding="utf-8")
+    assert machine.git_state(repo)["dirty"] is True
