@@ -1,0 +1,12 @@
+batch 20261220-1356
+  s01: exit 0, 4 runs, 2026-12-20T16:57:18Z to 2026-12-20T17:54:55Z
+  s02: exit 0, 4 runs, 2026-12-20T17:55:20Z to 2026-12-20T18:52:56Z
+  s03: exit 0, 4 runs, 2026-12-20T18:53:22Z to 2026-12-20T19:50:55Z
+  s04: exit 0, 4 runs, 2026-12-20T19:51:21Z to 2026-12-20T20:48:55Z
+  s05: exit 0, 4 runs, 2026-12-20T20:49:20Z to 2026-12-20T21:46:56Z
+sessions ok: 5 of 5
+[X0-E1] 5 sessions, 0 with failures or uncommitted changes: results/sessions/20261220-1356/sessions-X0-E1.md
+[X0-E2] 5 sessions, 0 with failures or uncommitted changes: results/sessions/20261220-1356/sessions-X0-E2.md
+[X0-E3] 5 sessions, 0 with failures or uncommitted changes: results/sessions/20261220-1356/sessions-X0-E3.md
+[X0-E4] 5 sessions, 0 with failures or uncommitted changes: results/sessions/20261220-1356/sessions-X0-E4.md
+archive: ~/mission-dt-20261220-1356.zip

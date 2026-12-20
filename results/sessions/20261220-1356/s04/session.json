@@ -1,0 +1,24 @@
+{
+  "session": "s04",
+  "started_utc": "2026-12-20T19:51:21Z",
+  "ended_utc": "2026-12-20T20:48:55Z",
+  "exit_status": 0,
+  "run_status": 0,
+  "checks_failed": 0,
+  "broker_started_by_session": true,
+  "quick": false,
+  "settle_s": 60,
+  "core": 0,
+  "specs": [
+    "experiments/specs/x0-e1.toml",
+    "experiments/specs/x0-e2.toml",
+    "experiments/specs/x0-e3.toml",
+    "experiments/specs/x0-e4.toml"
+  ],
+  "runs": [
+    "X0-E1/20261220T195237Z",
+    "X0-E2/20261220T201638Z",
+    "X0-E3/20261220T202807Z",
+    "X0-E4/20261220T203706Z"
+  ]
+}

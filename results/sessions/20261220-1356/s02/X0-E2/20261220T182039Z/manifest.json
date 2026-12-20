@@ -1,0 +1,146 @@
+{
+  "code": {
+    "branch": "p0-experiment-base",
+    "commit": "75388e03cc3806785c602b5d520881977bdc652d",
+    "dirty": false
+  },
+  "created_utc": "2026-12-20T18:20:39+00:00",
+  "experiment": "X0-E2",
+  "machine": {
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+    "logical_cpus": 8,
+    "memory_total_mib": 15995.6,
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "python_implementation": "CPython",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "system": "Linux",
+    "usable_cpus": 1,
+    "wsl": true
+  },
+  "packages": {
+    "ast-serialize": "0.13.1",
+    "coverage": "7.18.0",
+    "hypothesis": "6.177.1",
+    "iniconfig": "2.3.1",
+    "librt": "0.17.0",
+    "mission-dt": "1.1.0.dev0",
+    "mypy": "2.5.0",
+    "mypy-extensions": "1.2.0",
+    "packaging": "26.4",
+    "paho-mqtt": "2.2.0",
+    "pathspec": "1.1.1",
+    "pip": "26.3.1",
+    "pluggy": "1.7.0",
+    "pygments": "2.21.0",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "pyyaml": "6.0.5",
+    "ruff": "0.17.8",
+    "sortedcontainers": "2.4.0",
+    "types-pyyaml": "6.0.12.20261217",
+    "typing-extensions": "4.16.0"
+  },
+  "question": "Does the separation rule keep its reaction latency and the 125 ms frame?",
+  "quick": false,
+  "run_id": "20261220T182039Z",
+  "specification": {
+    "analysis": {
+      "rules": [
+        "Unit of analysis: one trial (one 40 s run with one seed).",
+        "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
+        "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 95% prediction bound of one new session, and never counts below its floor."
+      ]
+    },
+    "execution": {
+      "pause_s": 2.0
+    },
+    "experiment": {
+      "id": "X0-E2",
+      "question": "Does the separation rule keep its reaction latency and the 125 ms frame?",
+      "title": "Separation reaction latency with N agents (E2 of Paper 1)",
+      "trial": "experiments.x0:e2_swarm"
+    },
+    "factors": {
+      "n_agents": [
+        10,
+        25,
+        50
+      ]
+    },
+    "methods": {
+      "names": [
+        "core"
+      ]
+    },
+    "metrics": [
+      {
+        "better": "none",
+        "name": "frames"
+      },
+      {
+        "limit": 0,
+        "name": "overruns"
+      },
+      {
+        "better": "none",
+        "name": "avoid_events"
+      },
+      {
+        "floor": 1.0,
+        "limit": 125.0,
+        "name": "frame_p99_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "swarm_lat_p50_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "swarm_lat_p99_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "core_cpu_pct",
+        "unit": "%"
+      }
+    ],
+    "parameters": {
+      "duration_s": 40.0
+    },
+    "quick": {
+      "execution": {
+        "pause_s": 0.5
+      },
+      "factors": {
+        "n_agents": [
+          4
+        ]
+      },
+      "parameters": {
+        "duration_s": 4.0
+      },
+      "seeds": {
+        "evaluation": [
+          1
+        ]
+      }
+    },
+    "seeds": {
+      "calibration": [],
+      "evaluation": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  },
+  "specification_file": "experiments/specs/x0-e2.toml",
+  "title": "Separation reaction latency with N agents (E2 of Paper 1)"
+}
