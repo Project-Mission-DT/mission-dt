@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,46 @@ def test_baseline_check(tmp_path: Path) -> None:
     assert all("err" in f for f in failures)
     with pytest.raises(ValueError, match="tolerance"):
         rep.check_baseline(same, base, -0.1)
+
+
+def set_packages(run_dir: Path, packages: dict[str, str] | None) -> None:
+    path = run_dir / runner.MANIFEST
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if packages is None:
+        manifest.pop("packages", None)
+    else:
+        manifest["packages"] = packages
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_report_names_the_package_versions(tmp_path: Path) -> None:
+    run_dir = make_run(tmp_path, "r1")
+    set_packages(run_dir, {"paho-mqtt": "2.2.0", "pytest": "9.2.0"})
+    md = rep.render_markdown(rep.build_report(run_dir))
+    assert (
+        "- Packages: paho-mqtt 2.2.0, 2 installed (list in manifest.json)"
+        in md
+    )
+    set_packages(run_dir, None)
+    md = rep.render_markdown(rep.build_report(run_dir))
+    assert "- Packages: not recorded" in md
+
+
+def test_package_differences(tmp_path: Path) -> None:
+    base = make_run(tmp_path, "base")
+    run = make_run(tmp_path, "run")
+    set_packages(base, {"paho-mqtt": "2.1.0", "old": "1.0", "same": "3"})
+    set_packages(run, {"paho-mqtt": "2.2.0", "new": "0.1", "same": "3"})
+    assert rep.package_differences(run, base) == [
+        "new 0.1 installed, absent from the baseline",
+        "old absent, 1.0 in the baseline",
+        "paho-mqtt 2.2.0, baseline 2.1.0",
+    ]
+    assert rep.package_differences(base, base) == []
+    set_packages(base, None)
+    assert rep.package_differences(run, base) == [
+        "package versions not recorded in both runs"
+    ]
 
 
 def test_load_run_needs_a_manifest(tmp_path: Path) -> None:

@@ -70,8 +70,8 @@ python -m mission_dt.bench run experiments/specs/x0-e1.toml \
     --resume results/X0-E1/<run id>
 ```
 
-Each run directory holds `manifest.json` (specification, machine, git
-commit), `trials.jsonl` (one line per trial), `raw/` (large per-trial
+Each run directory holds `manifest.json` (specification, machine,
+package versions, git commit), `trials.jsonl` (one line per trial), `raw/` (large per-trial
 data), `report.md` and `report.json`.
 
 ### X0 after every package
@@ -94,6 +94,17 @@ taskset -c 0 python -m mission_dt.bench run experiments/specs/x0-e1.toml
 
 The manifest of every run records the machine, so results of different
 machines are never mixed.
+
+The package versions of the reference machine are frozen in
+`constraints/reference-wsl2.txt`; install with it for timing runs:
+
+```bash
+python -m pip install -e ".[dev]" -c constraints/reference-wsl2.txt
+```
+
+Every manifest also records the installed package versions, and
+`check --baseline` notes each version that differs from the baseline run.
+See `constraints/README.md` for how the file is made and changed.
 
 ## Workflow
 

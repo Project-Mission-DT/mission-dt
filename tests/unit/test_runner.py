@@ -68,6 +68,7 @@ def test_run_records_every_trial(tmp_path: Path) -> None:
     assert manifest["run_id"] == "run1"
     assert "machine" in manifest
     assert "code" in manifest
+    assert "paho-mqtt" in manifest["packages"]
 
 
 def test_run_resumes_without_repeating_trials(tmp_path: Path) -> None:

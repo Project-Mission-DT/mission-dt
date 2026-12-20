@@ -442,6 +442,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `doc/asyncapi/` | AsyncAPI description of the MQTT contract |
 | `doc/development.md` | Development guide |
 | `pyproject.toml` | Project metadata, dependencies and tool settings |
+| `constraints/` | Frozen package versions of the reference machine |
 | `.github/workflows/ci.yml` | Continuous integration |
 | `mosquitto.conf` | Broker configuration of the paper runs |
 | `run_mission.sh` | Launcher (broker, mission, 3D view) |

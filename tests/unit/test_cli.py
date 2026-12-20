@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import shutil
 import sys
 import textwrap
 from pathlib import Path
@@ -68,6 +70,26 @@ def test_run_report_and_check(
     assert main(["check", str(run_dir)]) == 0
     assert "PASS" in capsys.readouterr().out
     assert main(["check", str(run_dir), "--baseline", str(run_dir)]) == 0
+
+
+def test_check_notes_package_differences(
+    spec_file, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results"
+    assert main(["run", str(spec_file(100)), "--out", str(out)]) == 0
+    run_dir = next((out / "CLI").iterdir())
+    base = tmp_path / "baseline"
+    shutil.copytree(run_dir, base)
+    path = base / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["packages"]["paho-mqtt"] = "0.0.1"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["check", str(run_dir), "--baseline", str(base)]) == 0
+    text = capsys.readouterr().out
+    assert "NOTE: paho-mqtt" in text
+    assert "baseline 0.0.1" in text
+    assert "PASS" in text
 
 
 def test_run_fails_when_a_limit_breaks(spec_file, tmp_path: Path) -> None:

@@ -44,6 +44,11 @@ unseeded, so no trial could be repeated exactly.
   workstation, running the experiments inside WSL2 from a copy in the
   Linux file system, pinned to one core (`taskset -c 0`); other machines
   are added later with the same specifications.
+- **Reference environment:** the package versions of the reference
+  machine are frozen in `constraints/reference-wsl2.txt` and change only
+  in a commit of their own, followed by a new X0 baseline. Every manifest
+  records the installed package versions, and the baseline check notes
+  each version that differs.
 
 ## Alternatives considered
 
@@ -58,4 +63,7 @@ unseeded, so no trial could be repeated exactly.
 - Reports state the counts of included, excluded and failed trials and
   the rules declared before running.
 - Timing results from different machines are not mixed; each report
-  names its machine.
+  names its machine and its package versions.
+- CI installs without the frozen versions, so it tests the newest versions
+  that `pyproject.toml` allows; a failure there that the reference machine
+  does not show points to a package update.

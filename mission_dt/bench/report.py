@@ -130,6 +130,7 @@ def build_report(run_dir: Path) -> dict[str, Any]:
         "run_id": manifest.get("run_id"),
         "quick": manifest.get("quick", False),
         "machine": manifest.get("machine", {}),
+        "packages": manifest.get("packages", {}),
         "code": manifest.get("code", {}),
         "rules": list(spec.rules),
         "confidence": spec.confidence,
@@ -158,6 +159,21 @@ def _fmt(value: Any) -> str:
     return str(value)
 
 
+# Packages named in the report itself; manifest.json lists all of them.
+KEY_PACKAGES = ("paho-mqtt",)
+
+
+def _packages_line(packages: Mapping[str, str]) -> str:
+    if not packages:
+        return "not recorded"
+    named = [
+        f"{name} {packages[name]}" for name in KEY_PACKAGES if name in packages
+    ]
+    return ", ".join(
+        [*named, f"{len(packages)} installed (list in manifest.json)"]
+    )
+
+
 def render_markdown(report: Mapping[str, Any]) -> str:
     """Render a report of :func:`build_report` as Markdown."""
     m = report["machine"]
@@ -175,6 +191,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"CPUs ({m.get('usable_cpus')} usable), {m.get('platform')}"
         + (", WSL" if m.get("wsl") else ""),
         f"- Python: {m.get('python')}",
+        f"- Packages: {_packages_line(report.get('packages', {}))}",
         "",
         "## Rules declared before running",
         "",
@@ -286,3 +303,29 @@ def check_baseline(
                 f"baseline {b:g} (tolerance {tolerance:.0%})"
             )
     return failures
+
+
+def package_differences(run_dir: Path, baseline_dir: Path) -> list[str]:
+    """List the installed packages whose versions differ from a baseline.
+
+    Both runs must record their packages; when one does not, the list has
+    a single line that says so. A difference is not a failure: it tells
+    the reader that a regression may come from a package and not from
+    the code.
+    """
+    current = load_run(run_dir)[0].get("packages") or {}
+    base = load_run(baseline_dir)[0].get("packages") or {}
+    if not current or not base:
+        return ["package versions not recorded in both runs"]
+    notes = []
+    for name in sorted(set(current) | set(base)):
+        a, b = current.get(name), base.get(name)
+        if a == b:
+            continue
+        if b is None:
+            notes.append(f"{name} {a} installed, absent from the baseline")
+        elif a is None:
+            notes.append(f"{name} absent, {b} in the baseline")
+        else:
+            notes.append(f"{name} {a}, baseline {b}")
+    return notes

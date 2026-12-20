@@ -3,7 +3,10 @@ from __future__ import annotations
 import getpass
 import json
 import platform
+from importlib import metadata
 from pathlib import Path
+
+import pytest
 
 from mission_dt.bench import machine
 
@@ -39,6 +42,29 @@ def test_describe_machine_holds_no_host_or_user_name() -> None:
         user = ""
     if len(user) > 3:
         assert user not in text
+
+
+@pytest.mark.parametrize(
+    ("name", "normalized"),
+    [
+        ("paho-mqtt", "paho-mqtt"),
+        ("Paho_MQTT", "paho-mqtt"),
+        ("zope.interface", "zope-interface"),
+        ("A__b--C", "a-b-c"),
+    ],
+)
+def test_normalize_name(name: str, normalized: str) -> None:
+    assert machine.normalize_name(name) == normalized
+
+
+def test_installed_packages_lists_the_dependencies() -> None:
+    packages = machine.installed_packages()
+    assert list(packages) == sorted(packages)
+    for name in ("paho-mqtt", "pytest", "mission-dt"):
+        assert name in packages
+    assert packages["paho-mqtt"] == metadata.version("paho-mqtt")
+    assert all(name == machine.normalize_name(name) for name in packages)
+    json.dumps(packages)
 
 
 def test_git_state_outside_a_repository(tmp_path: Path) -> None:

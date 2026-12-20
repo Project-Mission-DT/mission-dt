@@ -9,9 +9,10 @@ each seed, every configuration; for each configuration, every method.
 Running all methods on the same seed back to back keeps slow drifts of
 the machine out of the paired differences.
 
-A run directory holds ``manifest.json`` (specification, machine, commit),
-``trials.jsonl`` (one record per trial) and ``raw/`` (large per-trial
-data). An interrupted run resumes: trials already recorded are skipped.
+A run directory holds ``manifest.json`` (specification, machine, package
+versions, commit), ``trials.jsonl`` (one record per trial) and ``raw/``
+(large per-trial data). An interrupted run resumes: trials already
+recorded are skipped.
 """
 
 from __future__ import annotations
@@ -125,6 +126,7 @@ def write_manifest(
         "specification_file": spec.source,
         "specification": spec.raw,
         "machine": machine.describe_machine(),
+        "packages": machine.installed_packages(),
         "code": machine.git_state(),
     }
     path.write_text(

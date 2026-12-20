@@ -1,17 +1,19 @@
 """Description of the machine and the code version that ran an experiment.
 
 Records what can change timing results (operating system, WSL, CPU model,
-logical CPUs, CPUs the process may use, memory, Python) and the git
-commit of the code. It records no user name, host name, serial number or
-network address.
+logical CPUs, CPUs the process may use, memory, Python, installed package
+versions) and the git commit of the code. It records no user name, host
+name, serial number or network address.
 """
 
 from __future__ import annotations
 
 import os
 import platform
+import re
 import subprocess
 import sys
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +87,27 @@ def describe_machine() -> dict[str, Any]:
         "python": platform.python_version(),
         "python_implementation": platform.python_implementation(),
     }
+
+
+def normalize_name(name: str) -> str:
+    """Return a distribution name in its normalized form (PEP 503)."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def installed_packages() -> dict[str, str]:
+    """Return the version of each installed distribution, by name.
+
+    Names are normalized (PEP 503) and sorted, so the manifests of two runs
+    compare line by line. When a name is installed twice, the copy that
+    comes first on the import path wins, as it does for ``import``.
+    """
+    packages: dict[str, str] = {}
+    for dist in metadata.distributions():
+        name = dist.name
+        if not name:  # broken metadata
+            continue
+        packages.setdefault(normalize_name(name), dist.version)
+    return dict(sorted(packages.items()))
 
 
 def git_state(root: str | Path | None = None) -> dict[str, Any]:

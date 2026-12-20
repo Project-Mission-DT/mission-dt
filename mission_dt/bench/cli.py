@@ -66,6 +66,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
         failures += rep.check_baseline(
             run_dir, Path(args.baseline), args.tolerance
         )
+        for note in rep.package_differences(run_dir, Path(args.baseline)):
+            print(f"NOTE: {note}")
     for f in failures:
         print(f"FAIL: {f}")
     if not failures:
