@@ -22,11 +22,12 @@ Notation (paper -> code)
   (M^t, u^t) = Gamma(H_M, z^t, omega^t)   mission_transition(HM, I, g, dom, P)  (mission transition)
 The code names the families x, z, u and omega B, I, A and g.
 """
+
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Callable, Mapping, Optional
 
 M_PER_DEG = 111_320.0
 AERIAL, SURFACE = "aerial", "surface"
@@ -38,29 +39,39 @@ AERIAL, SURFACE = "aerial", "surface"
 @dataclass(frozen=True)
 class Msg:
     """One telemetry message mu = (s, t_pub, p, att, vel, vb)."""
+
     seq: int
     t_pub: float
-    p: tuple[float, float, float]        # lat, lon, alt
-    att: tuple[float, float, float]      # roll, pitch, yaw
-    vel: tuple[float, float, float]      # u, v, w
+    p: tuple[float, float, float]  # lat, lon, alt
+    att: tuple[float, float, float]  # roll, pitch, yaw
+    vel: tuple[float, float, float]  # u, v, w
     vb: float
 
     @staticmethod
-    def from_payload(d: dict) -> "Msg":
-        return Msg(d["seq"], d["t_pub"], tuple(d["gps"]), tuple(d["att"]),
-                   tuple(d["vel"]), d["vb"])
+    def from_payload(d: dict) -> Msg:
+        return Msg(
+            d["seq"],
+            d["t_pub"],
+            tuple(d["gps"]),
+            tuple(d["att"]),
+            tuple(d["vel"]),
+            d["vb"],
+        )
 
 
 @dataclass(frozen=True)
 class State:
     """x_k^t."""
+
     p: tuple[float, float, float] = (0.0, 0.0, 0.0)
     att: tuple[float, float, float] = (0.0, 0.0, 0.0)
     vel: tuple[float, float, float] = (0.0, 0.0, 0.0)
     vb: float = 0.0
-    t: float = 0.0          # t_pub of the message that produced this state
-    seq: int = -1           # sequence number of that message (-1 = no message)
-    stale: bool = True      # True when agent_update extrapolated (no new telemetry)
+    t: float = 0.0  # t_pub of the message that produced this state
+    seq: int = -1  # sequence number of that message (-1 = no message)
+    stale: bool = (
+        True  # True when agent_update extrapolated (no new telemetry)
+    )
 
     @property
     def seeded(self) -> bool:
@@ -74,20 +85,22 @@ class State:
         return self.att[2]
 
 
-Goal = tuple[float, float, float]        # omega_k^t: target lat, lon, alt
-Act = dict                               # u_k^t: {"tau", "alpha"[, "climb"]}
+Goal = tuple[float, float, float]  # omega_k^t: target lat, lon, alt
+Act = dict  # u_k^t: {"tau", "alpha"[, "climb"]}
 
 
 @dataclass(frozen=True)
 class Phi:
     """phi^t: distance to the nearest same-domain agent and that agent."""
-    dist: Mapping[str, float]            # phi_k^t
-    nb: Mapping[str, Optional[str]]      # j_k^t
+
+    dist: Mapping[str, float]  # phi_k^t
+    nb: Mapping[str, str | None]  # j_k^t
 
 
 @dataclass(frozen=True)
 class Mission:
     """M^t = <x^t, phi^t, omega^t> (families indexed by agent id)."""
+
     B: Mapping[str, State]
     phi: Phi
     g: Mapping[str, Goal]
@@ -96,7 +109,9 @@ class Mission:
 Sigma = Callable[[object, Mapping[str, State], Phi], Mapping[str, Goal]]
 
 
-def fixed_waypoints(g_mission: Mapping[str, Goal], B, phi) -> Mapping[str, Goal]:
+def fixed_waypoints(
+    g_mission: Mapping[str, Goal], B, phi
+) -> Mapping[str, Goal]:
     """sigma used in all experiments: the mission goal is one waypoint per agent,
     for the agents that have a state x_k^t."""
     return {k: g_mission[k] for k in B if k in g_mission}
@@ -108,6 +123,7 @@ class Params:
 
     separation=False equals d_sep = 0 (every experiment except E2 and E6).
     """
+
     T_f: float = 0.125
     L: int = 8
     d_s: float = 12.0
@@ -137,8 +153,13 @@ def clip(x: float, lo: float = -1.0, hi: float = 1.0) -> float:
 # ----------------------------------------------------------------------
 # f_d : agent transition
 # ----------------------------------------------------------------------
-def agent_update(d: str, H: tuple[State, ...], I: tuple[Msg, ...],
-            prev: Optional[State], P: Params) -> Optional[State]:
+def agent_update(
+    d: str,
+    H: tuple[State, ...],
+    I: tuple[Msg, ...],
+    prev: State | None,
+    P: Params,
+) -> State | None:
     """x_k^t = f_d(H_k^t, z_k^t).
 
     prev = x_k^{t-1} (the last element of H), or None when agent k has no
@@ -156,14 +177,24 @@ def agent_update(d: str, H: tuple[State, ...], I: tuple[Msg, ...],
     fresh = [m for m in I if m.seq > last]
     if fresh:
         m = max(fresh, key=lambda x: x.seq)
-        return State(p=m.p, att=m.att, vel=m.vel, vb=m.vb, t=m.t_pub,
-                     seq=m.seq, stale=False)
+        return State(
+            p=m.p,
+            att=m.att,
+            vel=m.vel,
+            vb=m.vb,
+            t=m.t_pub,
+            seq=m.seq,
+            stale=False,
+        )
     if prev is None:
         return None
     if len(H) >= 2:
         b1, b0 = H[-1], H[-2]
-        dp = (b1.p[0] - b0.p[0], b1.p[1] - b0.p[1],
-              (b1.p[2] - b0.p[2]) if d == AERIAL else 0.0)
+        dp = (
+            b1.p[0] - b0.p[0],
+            b1.p[1] - b0.p[1],
+            (b1.p[2] - b0.p[2]) if d == AERIAL else 0.0,
+        )
         p = (prev.p[0] + dp[0], prev.p[1] + dp[1], prev.p[2] + dp[2])
         return replace(prev, p=p, stale=True)
     return replace(prev, stale=True)
@@ -201,8 +232,10 @@ def lam(d: str, Bk: State, gk: Goal, P: Params) -> Act:
     dist, dx, dy = horiz_dist(Bk, State(p=gk))
     bearing = math.atan2(dx, dy)
     err = wrap(bearing - Bk.yaw)
-    a = {"tau": clip(dist / 20.0, 0.0, 1.0) if dist > P.arrive_m else 0.0,
-         "alpha": clip(1.2 * err)}
+    a = {
+        "tau": clip(dist / 20.0, 0.0, 1.0) if dist > P.arrive_m else 0.0,
+        "alpha": clip(1.2 * err),
+    }
     if d == AERIAL:
         a["climb"] = clip((gk[2] - Bk.p[2]) / 5.0)
     return a
@@ -223,13 +256,18 @@ def lam_s(d: str, Bk: State, Bj: State, gk: Goal, P: Params) -> Act:
 @dataclass
 class MissionHistory:
     """H_M^t, stored as the per-agent histories H_k^t (length <= L)."""
+
     H: dict[str, tuple[State, ...]] = field(default_factory=dict)
     last: dict[str, State] = field(default_factory=dict)
 
 
-def mission_transition(HM: MissionHistory, I: Mapping[str, tuple[Msg, ...]],
-            g_mission, dom: Mapping[str, str], P: Params
-            ) -> tuple[Mission, dict[str, Act], dict[str, Optional[str]]]:
+def mission_transition(
+    HM: MissionHistory,
+    I: Mapping[str, tuple[Msg, ...]],
+    g_mission,
+    dom: Mapping[str, str],
+    P: Params,
+) -> tuple[Mission, dict[str, Act], dict[str, str | None]]:
     """(M^t, u^t) = Gamma(H_M^t, z^t, omega^t). Order: f_d -> Phi -> sigma -> lambda.
 
     An agent of dom with no state and no applicable message has no x_k^t:
@@ -239,8 +277,10 @@ def mission_transition(HM: MissionHistory, I: Mapping[str, tuple[Msg, ...]],
     """
     B = {}
     for k in dom:
-        b = agent_update(dom[k], HM.H.get(k, ()), I.get(k, ()), HM.last.get(k), P)
-        if b is not None:           # an agent without state has no x_k^t
+        b = agent_update(
+            dom[k], HM.H.get(k, ()), I.get(k, ()), HM.last.get(k), P
+        )
+        if b is not None:  # an agent without state has no x_k^t
             B[k] = b
     ph = phi_of(B, dom)
     g = P.sigma(g_mission, B, ph)
@@ -255,5 +295,5 @@ def mission_transition(HM: MissionHistory, I: Mapping[str, tuple[Msg, ...]],
             A[k], trig[k] = lam(dom[k], B[k], g[k], P), None
     for k, b in B.items():
         HM.last[k] = b
-        HM.H[k] = (HM.H.get(k, ()) + (b,))[-P.L:]
+        HM.H[k] = (HM.H.get(k, ()) + (b,))[-P.L :]
     return Mission(B, ph, g), A, trig
