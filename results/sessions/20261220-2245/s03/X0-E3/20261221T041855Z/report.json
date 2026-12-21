@@ -1,0 +1,320 @@
+{
+  "experiment": "X0-E3",
+  "title": "Position fidelity under random message loss (E3 of Paper 1)",
+  "question": "Does dead reckoning keep the position error of Paper 1 under loss?",
+  "run_id": "20261221T041855Z",
+  "quick": false,
+  "machine": {
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+    "logical_cpus": 8,
+    "memory_total_mib": 15995.7,
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "python_implementation": "CPython",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "system": "Linux",
+    "usable_cpus": 1,
+    "wsl": true
+  },
+  "packages": {
+    "ast-serialize": "0.13.1",
+    "coverage": "7.18.0",
+    "hypothesis": "6.177.1",
+    "iniconfig": "2.3.1",
+    "librt": "0.17.0",
+    "mission-dt": "1.1.0.dev0",
+    "mypy": "2.5.0",
+    "mypy-extensions": "1.2.0",
+    "packaging": "26.4",
+    "paho-mqtt": "2.2.0",
+    "pathspec": "1.1.1",
+    "pip": "26.3.1",
+    "pluggy": "1.7.0",
+    "pygments": "2.21.0",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "pyyaml": "6.0.5",
+    "ruff": "0.17.8",
+    "sortedcontainers": "2.4.0",
+    "types-pyyaml": "6.0.12.20261217",
+    "typing-extensions": "4.16.0"
+  },
+  "code": {
+    "branch": "main",
+    "commit": "5275d94ede069c2502952453282cd4a0c4b56013",
+    "dirty": false
+  },
+  "rules": [
+    "Unit of analysis: one trial (one 30 s run with one seed); errors are averaged inside a trial, never pooled across trials.",
+    "The loss draws come from the trial seed, so every method sees the same losses.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code."
+  ],
+  "confidence": 0.95,
+  "counts": {
+    "planned_evaluation": 15,
+    "recorded": 15,
+    "calibration": 0,
+    "ok": 15,
+    "excluded": 0,
+    "failed": 0
+  },
+  "exclusions": [],
+  "failures": [],
+  "summaries": [
+    {
+      "config": {
+        "loss": 0.0
+      },
+      "method": "core",
+      "metric": "pos_rmse_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 0.6046472434631966,
+      "sd": 0.0025010856601473904,
+      "median": 0.6056261112687402,
+      "minimum": 0.6014039326856803,
+      "maximum": 0.6076961564352457
+    },
+    {
+      "config": {
+        "loss": 0.0
+      },
+      "method": "core",
+      "metric": "pos_p99_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 1.4617029999348727,
+      "sd": 0.014233927373230102,
+      "median": 1.4590214617741997,
+      "minimum": 1.4457485476163858,
+      "maximum": 1.4808732962027946
+    },
+    {
+      "config": {
+        "loss": 0.0
+      },
+      "method": "core",
+      "metric": "pos_max_stale_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "loss": 0.0
+      },
+      "method": "core",
+      "metric": "hdg_rmse_deg",
+      "unit": "deg",
+      "n": 5,
+      "mean": 0.6302546027868094,
+      "sd": 0.04274648574770911,
+      "median": 0.6471341993147365,
+      "minimum": 0.5716669436574038,
+      "maximum": 0.6719811267484646
+    },
+    {
+      "config": {
+        "loss": 0.0
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "loss": 0.0
+      },
+      "method": "core",
+      "metric": "observed_loss",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "loss": 0.05
+      },
+      "method": "core",
+      "metric": "pos_rmse_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 0.6156261411425038,
+      "sd": 0.003245219196566406,
+      "median": 0.6151994948132574,
+      "minimum": 0.6115141162124469,
+      "maximum": 0.6204398668017891
+    },
+    {
+      "config": {
+        "loss": 0.05
+      },
+      "method": "core",
+      "metric": "pos_p99_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 1.4784029464787296,
+      "sd": 0.011477808167769016,
+      "median": 1.479906936288635,
+      "minimum": 1.4641417570994726,
+      "maximum": 1.4927379363284965
+    },
+    {
+      "config": {
+        "loss": 0.05
+      },
+      "method": "core",
+      "metric": "pos_max_stale_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 1.8762454322641247,
+      "sd": 0.14378608689249445,
+      "median": 1.8390416478283136,
+      "minimum": 1.7271305761224927,
+      "maximum": 2.111193012922754
+    },
+    {
+      "config": {
+        "loss": 0.05
+      },
+      "method": "core",
+      "metric": "hdg_rmse_deg",
+      "unit": "deg",
+      "n": 5,
+      "mean": 0.7626842958773007,
+      "sd": 0.10333551580884534,
+      "median": 0.7190843922860792,
+      "minimum": 0.6709080479621371,
+      "maximum": 0.8960933127795979
+    },
+    {
+      "config": {
+        "loss": 0.05
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 4.914425238438184,
+      "sd": 0.5477330358255631,
+      "median": 5.00208420175073,
+      "minimum": 4.340567612687813,
+      "maximum": 5.715477680433875
+    },
+    {
+      "config": {
+        "loss": 0.05
+      },
+      "method": "core",
+      "metric": "observed_loss",
+      "unit": "",
+      "n": 5,
+      "mean": 0.05116104868913858,
+      "sd": 0.0055904443916240595,
+      "median": 0.052434456928838954,
+      "minimum": 0.0449438202247191,
+      "maximum": 0.058801498127340826
+    },
+    {
+      "config": {
+        "loss": 0.1
+      },
+      "method": "core",
+      "metric": "pos_rmse_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 0.6240933647685099,
+      "sd": 0.005636134066365874,
+      "median": 0.6222217018898925,
+      "minimum": 0.6194059672145754,
+      "maximum": 0.633391895894946
+    },
+    {
+      "config": {
+        "loss": 0.1
+      },
+      "method": "core",
+      "metric": "pos_p99_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 1.4950002762635677,
+      "sd": 0.01637389464411118,
+      "median": 1.4972623997142098,
+      "minimum": 1.473159983991996,
+      "maximum": 1.515614210539799
+    },
+    {
+      "config": {
+        "loss": 0.1
+      },
+      "method": "core",
+      "metric": "pos_max_stale_m",
+      "unit": "m",
+      "n": 5,
+      "mean": 1.8264462578352307,
+      "sd": 0.11596139284125562,
+      "median": 1.781263843152014,
+      "minimum": 1.7187013995327174,
+      "maximum": 2.011808732743062
+    },
+    {
+      "config": {
+        "loss": 0.1
+      },
+      "method": "core",
+      "metric": "hdg_rmse_deg",
+      "unit": "deg",
+      "n": 5,
+      "mean": 0.9287054808530637,
+      "sd": 0.1731393970400164,
+      "median": 0.8622499387536023,
+      "minimum": 0.7771060386932878,
+      "maximum": 1.1914236674654974
+    },
+    {
+      "config": {
+        "loss": 0.1
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 9.355720787431727,
+      "sd": 0.855885168811329,
+      "median": 9.50792326939116,
+      "minimum": 7.929883138564274,
+      "maximum": 10.22964509394572
+    },
+    {
+      "config": {
+        "loss": 0.1
+      },
+      "method": "core",
+      "metric": "observed_loss",
+      "unit": "",
+      "n": 5,
+      "mean": 0.09820224719101123,
+      "sd": 0.00745497127223794,
+      "median": 0.10112359550561797,
+      "minimum": 0.0850187265917603,
+      "maximum": 0.10337078651685393
+    }
+  ],
+  "comparisons": [],
+  "limit_failures": []
+}

@@ -1,0 +1,16 @@
+batch hetzner-ccx23-20261221-0111
+  s01: exit 0, 4 runs, 2026-12-21T01:12:05Z to 2026-12-21T02:09:21Z
+  s02: exit 1, 4 runs, 2026-12-21T02:09:35Z to 2026-12-21T03:06:51Z
+  s03: exit 0, 4 runs, 2026-12-21T03:07:11Z to 2026-12-21T04:04:27Z
+  s04: exit 1, 4 runs, 2026-12-21T04:04:41Z to 2026-12-21T05:01:57Z
+  s05: exit 0, 4 runs, 2026-12-21T05:02:17Z to 2026-12-21T05:59:35Z
+  s06: exit 1, 4 runs, 2026-12-21T05:59:50Z to 2026-12-21T06:57:06Z
+  s07: exit 0, 4 runs, 2026-12-21T06:57:22Z to 2026-12-21T07:54:38Z
+  s08: exit 0, 4 runs, 2026-12-21T07:54:59Z to 2026-12-21T08:52:16Z
+  s09: exit 0, 4 runs, 2026-12-21T08:52:31Z to 2026-12-21T09:49:47Z
+  s10: exit 0, 4 runs, 2026-12-21T09:50:02Z to 2026-12-21T10:47:18Z
+sessions ok: 7 of 10
+[X0-E1] 10 sessions, 3 with failures or uncommitted changes: results/sessions/hetzner-ccx23-20261221-0111/sessions-X0-E1.md
+[X0-E2] 10 sessions, 0 with failures or uncommitted changes: results/sessions/hetzner-ccx23-20261221-0111/sessions-X0-E2.md
+[X0-E3] 10 sessions, 0 with failures or uncommitted changes: results/sessions/hetzner-ccx23-20261221-0111/sessions-X0-E3.md
+[X0-E4] 10 sessions, 0 with failures or uncommitted changes: results/sessions/hetzner-ccx23-20261221-0111/sessions-X0-E4.md
