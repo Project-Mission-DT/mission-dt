@@ -54,8 +54,9 @@ unseeded, so no trial could be repeated exactly.
   unit of analysis; across time, the session is: each session is
   summarised by the median of its trials.
 - **Baseline and regression check:** the baseline of an experiment is a
-  batch of sessions (X0: K = 10, run in one night; until it exists, the
-  five-session test batch of Dec 20, 2026). A metric of a new session
+  batch of sessions (X0: K = 10, run in one night: batch
+  `results/sessions/20261220-2245`, which replaced the five-session test
+  batch of Dec 20, 2026). A metric of a new session
   deviates when its median is worse than the mean of the baseline session
   medians by more than the half-width of the 99% prediction interval for
   one new session, t(0.995, K - 1) · sd · sqrt(1 + 1/K), and by more than
@@ -77,12 +78,13 @@ unseeded, so no trial could be repeated exactly.
   workstation, running the experiments inside WSL2 from a copy in the
   Linux file system, pinned to one core (`taskset -c 0`); other machines
   are added later with the same specifications. A cloud server with
-  dedicated vCPUs (Hetzner CCX13: 2 AMD vCPUs, 8 GB, Ubuntu 24.04, the
-  same Python and package versions) is under test with a five-session
-  batch, whose spread decides whether it serves as a second reference
-  (decision D46). A cloud server is created for each batch and deleted
-  afterwards; its processor model, recorded in every manifest, can change
-  from one server to the next.
+  dedicated vCPUs (Hetzner CCX23: 4 AMD vCPUs, 16 GB, Ubuntu 24.04, the
+  same Python and package versions) ran a ten-session batch beside the
+  workstation's night batch, whose spread was to decide whether it serves
+  as a second reference (decision D46); ADR 0005 records the outcome: the
+  workstation stays the only reference. A cloud server is created for each
+  batch and deleted afterwards; its processor model, recorded in every
+  manifest, can change from one server to the next.
 - **Reference environment:** the package versions of the reference
   machine are frozen in `constraints/reference-wsl2.txt` and change only
   in a commit of their own, followed by a new X0 baseline. Every manifest
@@ -109,7 +111,7 @@ unseeded, so no trial could be repeated exactly.
 - Timing results from different machines are not mixed; each report
   names its machine and its package versions. Batches of a server carry
   its name in the batch name (for example
-  `results/sessions/hetzner-ccx13-20261221-0030/`).
+  `results/sessions/hetzner-ccx23-20261221-0111/`).
 - CI installs without the frozen versions, so it tests the newest versions
   that `pyproject.toml` allows; a failure there that the reference machine
   does not show points to a package update.

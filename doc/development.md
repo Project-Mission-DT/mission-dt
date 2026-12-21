@@ -97,6 +97,32 @@ powershell -ExecutionPolicy Bypass -File scripts\run_sessions.ps1 `
     -Sessions 10 -CopyTo D:\Temp
 ```
 
+Before a batch, quiet the workstation (ADR 0005). The checklist takes a
+few minutes and keeps background work out of the measurements:
+
+1. Task Manager, **Startup** tab: disable every entry except the audio
+   driver and the Windows Security notification icon.
+2. Microsoft Edge, **Settings > System and performance**: turn off
+   **Startup boost** and **Continue running background extensions and
+   apps when Microsoft Edge is closed**.
+3. **Settings > Update & Security > Windows Update**: set **Active hours**
+   to cover the night (for example 15:00 to 09:00) and turn off **Get the
+   latest updates as soon as they're available**. Windows 10 is past its
+   end of support and offers no pause.
+4. **Automatic Maintenance** (run `wscui.cpl`, then **Maintenance >
+   Change maintenance settings**): set it to 12:00 and clear **Allow
+   scheduled maintenance to wake up my computer**.
+5. Restart Windows, close every app (Feedback Hub included) and wait until
+   Task Manager shows the CPU settled after the boot; Microsoft Defender
+   finishes its startup scan within a few minutes.
+
+`run_sessions.ps1` keeps the computer awake for the whole batch; the screen
+may be locked, but do not sign out. The afternoon test batch, run without
+the checklist, stayed within the night baseline in 514 of 515 checks: the
+checklist guards against interruptions rather than narrowing the spread.
+The current X0 baseline is `results/sessions/20261220-2245` (ten sessions
+of commit 5275d94).
+
 The batch goes to `results/sessions/<batch>/sNN/` in the WSL copy
 (`-Quick` runs short sessions into `results/scratch/sessions/`). Each
 session folder holds `session.json` and `session.log`; the batch folder
@@ -152,7 +178,7 @@ from that copy:
 
 ```bash
 bash /home/mdt/projetos/mission-dt/scripts/run_batch_linux.sh start \
-    --sessions 5 --tag hetzner-ccx13
+    --sessions 10 --tag hetzner-ccx23
 mission-dt-batch status    # later, after logging in again
 ```
 
@@ -166,11 +192,18 @@ reports it. `mission-dt-batch stop` cancels a batch. Copy the archive
 with `scp` before deleting a cloud server; a server that is switched off
 is still billed.
 
+Cloud servers are not used for timing baselines (ADR 0005): the shared
+host of the ten-session test slowed down near minute 24 of every hour and
+ran 1.8 times slower from early morning in Europe, which the regression
+check cannot tell from a code change. Use them for portability runs and
+for experiments that do not measure timing.
+
 ### Reference machine
 
-Timing results come from one machine (ADR 0004): the maintainer's
-Windows 10 workstation, running inside WSL2. Use a copy of the repository
-in the Linux file system (for example `~/mission-dt`), not under
+Timing results come from one machine (ADR 0004 and ADR 0005): the
+maintainer's Windows 10 workstation, running inside WSL2, with
+`results/sessions/20261220-2245` as the X0 baseline. Use a copy of the
+repository in the Linux file system (for example `~/mission-dt`), not under
 `/mnt/c` or `/mnt/d`, and pin the run to one core as in Paper 1:
 
 ```bash
