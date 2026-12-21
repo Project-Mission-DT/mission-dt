@@ -1,0 +1,174 @@
+{
+  "code": {
+    "branch": "main",
+    "commit": "5275d94ede069c2502952453282cd4a0c4b56013",
+    "dirty": false
+  },
+  "created_utc": "2026-12-21T04:05:41+00:00",
+  "experiment": "X0-E1",
+  "machine": {
+    "architecture": "x86_64",
+    "cpu_model": "AMD EPYC-Milan Processor",
+    "logical_cpus": 4,
+    "memory_total_mib": 15610.7,
+    "platform": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "python_implementation": "CPython",
+    "release": "6.8.0-155-generic",
+    "system": "Linux",
+    "usable_cpus": 1,
+    "wsl": false
+  },
+  "packages": {
+    "ast-serialize": "0.13.1",
+    "coverage": "7.18.0",
+    "hypothesis": "6.177.1",
+    "iniconfig": "2.3.1",
+    "librt": "0.17.0",
+    "mission-dt": "1.1.0.dev0",
+    "mypy": "2.5.0",
+    "mypy-extensions": "1.2.0",
+    "packaging": "26.4",
+    "paho-mqtt": "2.2.0",
+    "pathspec": "1.1.1",
+    "pip": "26.3.1",
+    "pluggy": "1.7.0",
+    "pygments": "2.21.0",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "pyyaml": "6.0.5",
+    "ruff": "0.17.8",
+    "sortedcontainers": "2.4.0",
+    "types-pyyaml": "6.0.12.20261217",
+    "typing-extensions": "4.16.0"
+  },
+  "question": "Does the core keep the frame time of Paper 1?",
+  "quick": false,
+  "run_id": "20261221T040541Z",
+  "specification": {
+    "analysis": {
+      "bootstrap_resamples": 10000,
+      "confidence": 0.95,
+      "rules": [
+        "Unit of analysis: one trial (one 30 s run with one seed).",
+        "A trial counts only if the core ran it to the end; failed trials are reported, never repeated silently.",
+        "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
+        "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
+        "Run on the reference machine (decision D42), inside WSL2, pinned to one core with taskset -c 0."
+      ]
+    },
+    "execution": {
+      "pause_s": 2.0
+    },
+    "experiment": {
+      "id": "X0-E1",
+      "question": "Does the core keep the frame time of Paper 1?",
+      "title": "Frame compute time with N agents (E1 of Paper 1)",
+      "trial": "experiments.x0:e1_frame_time"
+    },
+    "factors": {
+      "n_agents": [
+        1,
+        2,
+        5,
+        10,
+        25,
+        50,
+        75,
+        100
+      ]
+    },
+    "methods": {
+      "names": [
+        "core"
+      ]
+    },
+    "metrics": [
+      {
+        "better": "none",
+        "name": "frames"
+      },
+      {
+        "better": "lower",
+        "limit": 0,
+        "name": "overruns"
+      },
+      {
+        "floor": 1.0,
+        "name": "frame_p50_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "limit": 125.0,
+        "name": "frame_p99_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "frame_max_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "release_jitter_p99_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "telemetry_lat_p99_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "actuation_lat_p99_ms",
+        "unit": "ms"
+      },
+      {
+        "floor": 1.0,
+        "name": "core_cpu_pct",
+        "unit": "%"
+      },
+      {
+        "better": "none",
+        "floor": 1.0,
+        "name": "stale_pct",
+        "unit": "%"
+      }
+    ],
+    "parameters": {
+      "duration_s": 30.0
+    },
+    "quick": {
+      "execution": {
+        "pause_s": 0.5
+      },
+      "factors": {
+        "n_agents": [
+          1,
+          5
+        ]
+      },
+      "parameters": {
+        "duration_s": 3.0
+      },
+      "seeds": {
+        "evaluation": [
+          1
+        ]
+      }
+    },
+    "seeds": {
+      "calibration": [],
+      "evaluation": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  },
+  "specification_file": "experiments/specs/x0-e1.toml",
+  "title": "Frame compute time with N agents (E1 of Paper 1)"
+}

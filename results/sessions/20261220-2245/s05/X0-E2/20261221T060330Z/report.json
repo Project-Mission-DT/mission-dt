@@ -1,0 +1,362 @@
+{
+  "experiment": "X0-E2",
+  "title": "Separation reaction latency with N agents (E2 of Paper 1)",
+  "question": "Does the separation rule keep its reaction latency and the 125 ms frame?",
+  "run_id": "20261221T060330Z",
+  "quick": false,
+  "machine": {
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+    "logical_cpus": 8,
+    "memory_total_mib": 15995.6,
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "python_implementation": "CPython",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "system": "Linux",
+    "usable_cpus": 1,
+    "wsl": true
+  },
+  "packages": {
+    "ast-serialize": "0.13.1",
+    "coverage": "7.18.0",
+    "hypothesis": "6.177.1",
+    "iniconfig": "2.3.1",
+    "librt": "0.17.0",
+    "mission-dt": "1.1.0.dev0",
+    "mypy": "2.5.0",
+    "mypy-extensions": "1.2.0",
+    "packaging": "26.4",
+    "paho-mqtt": "2.2.0",
+    "pathspec": "1.1.1",
+    "pip": "26.3.1",
+    "pluggy": "1.7.0",
+    "pygments": "2.21.0",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "pyyaml": "6.0.5",
+    "ruff": "0.17.8",
+    "sortedcontainers": "2.4.0",
+    "types-pyyaml": "6.0.12.20261217",
+    "typing-extensions": "4.16.0"
+  },
+  "code": {
+    "branch": "main",
+    "commit": "5275d94ede069c2502952453282cd4a0c4b56013",
+    "dirty": false
+  },
+  "rules": [
+    "Unit of analysis: one trial (one 40 s run with one seed).",
+    "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code."
+  ],
+  "confidence": 0.95,
+  "counts": {
+    "planned_evaluation": 15,
+    "recorded": 15,
+    "calibration": 0,
+    "ok": 15,
+    "excluded": 0,
+    "failed": 0
+  },
+  "exclusions": [],
+  "failures": [],
+  "summaries": [
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 320.0,
+      "sd": 0.0,
+      "median": 320.0,
+      "minimum": 320.0,
+      "maximum": 320.0
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "avoid_events",
+      "unit": "",
+      "n": 5,
+      "mean": 997.8,
+      "sd": 71.11047742773212,
+      "median": 1015.0,
+      "minimum": 891.0,
+      "maximum": 1080.0
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.7617847999881633,
+      "sd": 0.2332856073037317,
+      "median": 0.7571049998205126,
+      "minimum": 0.5612040001778951,
+      "maximum": 1.13820499996109
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "swarm_lat_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 59.02414321899414,
+      "sd": 2.049259208166904,
+      "median": 57.7390193939209,
+      "minimum": 57.16991424560547,
+      "maximum": 61.58280372619629
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "swarm_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 117.89560317993164,
+      "sd": 0.1189707515234338,
+      "median": 117.91038513183594,
+      "minimum": 117.71750450134277,
+      "maximum": 118.01290512084961
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 1.0038749500000008,
+      "sd": 0.059445328003290596,
+      "median": 0.9855540000000023,
+      "minimum": 0.9524842500000007,
+      "maximum": 1.0989872500000017
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 320.0,
+      "sd": 0.0,
+      "median": 320.0,
+      "minimum": 320.0,
+      "maximum": 320.0
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "avoid_events",
+      "unit": "",
+      "n": 5,
+      "mean": 4141.6,
+      "sd": 112.68007809723953,
+      "median": 4166.0,
+      "minimum": 3966.0,
+      "maximum": 4276.0
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 1.3241048000054434,
+      "sd": 0.1675689232893804,
+      "median": 1.2539950000700628,
+      "minimum": 1.2030109999159322,
+      "maximum": 1.6058040000643814
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "swarm_lat_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 60.997819900512695,
+      "sd": 0.9966627463778499,
+      "median": 61.238765716552734,
+      "minimum": 59.517860412597656,
+      "maximum": 61.905622482299805
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "swarm_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 121.16818428039551,
+      "sd": 0.39075293695012114,
+      "median": 121.28043174743652,
+      "minimum": 120.66268920898438,
+      "maximum": 121.61970138549805
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 2.356598049999998,
+      "sd": 0.06944108496042713,
+      "median": 2.3437679999999963,
+      "minimum": 2.2924337500000003,
+      "maximum": 2.4705312499999987
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 320.0,
+      "sd": 0.0,
+      "median": 320.0,
+      "minimum": 320.0,
+      "maximum": 320.0
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "avoid_events",
+      "unit": "",
+      "n": 5,
+      "mean": 13506.0,
+      "sd": 239.54435914878061,
+      "median": 13590.0,
+      "minimum": 13102.0,
+      "maximum": 13689.0
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 2.628632200003267,
+      "sd": 0.41451724708490834,
+      "median": 2.5670180000361142,
+      "minimum": 2.2104130000570876,
+      "maximum": 3.176304000135133
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "swarm_lat_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 62.050628662109375,
+      "sd": 0.5263125747828017,
+      "median": 61.934471130371094,
+      "minimum": 61.41924858093262,
+      "maximum": 62.61754035949707
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "swarm_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 123.15917015075684,
+      "sd": 0.24205915179497392,
+      "median": 123.0461597442627,
+      "minimum": 122.9548454284668,
+      "maximum": 123.52919578552246
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 4.795571250000001,
+      "sd": 0.05406474012613272,
+      "median": 4.777811250000001,
+      "minimum": 4.738162500000003,
+      "maximum": 4.870613250000004
+    }
+  ],
+  "comparisons": [],
+  "limit_failures": []
+}

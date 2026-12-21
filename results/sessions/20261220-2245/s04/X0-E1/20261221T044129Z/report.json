@@ -1,0 +1,1190 @@
+{
+  "experiment": "X0-E1",
+  "title": "Frame compute time with N agents (E1 of Paper 1)",
+  "question": "Does the core keep the frame time of Paper 1?",
+  "run_id": "20261221T044129Z",
+  "quick": false,
+  "machine": {
+    "architecture": "x86_64",
+    "cpu_model": "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+    "logical_cpus": 8,
+    "memory_total_mib": 15995.7,
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "python_implementation": "CPython",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "system": "Linux",
+    "usable_cpus": 1,
+    "wsl": true
+  },
+  "packages": {
+    "ast-serialize": "0.13.1",
+    "coverage": "7.18.0",
+    "hypothesis": "6.177.1",
+    "iniconfig": "2.3.1",
+    "librt": "0.17.0",
+    "mission-dt": "1.1.0.dev0",
+    "mypy": "2.5.0",
+    "mypy-extensions": "1.2.0",
+    "packaging": "26.4",
+    "paho-mqtt": "2.2.0",
+    "pathspec": "1.1.1",
+    "pip": "26.3.1",
+    "pluggy": "1.7.0",
+    "pygments": "2.21.0",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "pyyaml": "6.0.5",
+    "ruff": "0.17.8",
+    "sortedcontainers": "2.4.0",
+    "types-pyyaml": "6.0.12.20261217",
+    "typing-extensions": "4.16.0"
+  },
+  "code": {
+    "branch": "main",
+    "commit": "5275d94ede069c2502952453282cd4a0c4b56013",
+    "dirty": false
+  },
+  "rules": [
+    "Unit of analysis: one trial (one 30 s run with one seed).",
+    "A trial counts only if the core ran it to the end; failed trials are reported, never repeated silently.",
+    "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
+    "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
+    "Run on the reference machine (decision D42), inside WSL2, pinned to one core with taskset -c 0."
+  ],
+  "confidence": 0.95,
+  "counts": {
+    "planned_evaluation": 40,
+    "recorded": 40,
+    "calibration": 0,
+    "ok": 40,
+    "excluded": 0,
+    "failed": 0
+  },
+  "exclusions": [],
+  "failures": [],
+  "summaries": [
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.06562659998223808,
+      "sd": 0.0004444910147613784,
+      "median": 0.06540000003951718,
+      "minimum": 0.06533200000546913,
+      "maximum": 0.06640099991273019
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.19279840001615867,
+      "sd": 0.0196456661145729,
+      "median": 0.1849050000259922,
+      "minimum": 0.1822010000296359,
+      "maximum": 0.22780300002978038
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.2549781999732659,
+      "sd": 0.08084233368354671,
+      "median": 0.24850299996614922,
+      "minimum": 0.1877999999351232,
+      "maximum": 0.38840599995637604
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.25192459993945704,
+      "sd": 0.002985645797279425,
+      "median": 0.25111400003652307,
+      "minimum": 0.24929399990014645,
+      "maximum": 0.25699999991957156
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.3516197204589844,
+      "sd": 0.013911678122907856,
+      "median": 0.34236907958984375,
+      "minimum": 0.34046173095703125,
+      "maximum": 0.3681182861328125
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.2822399139404297,
+      "sd": 0.01831979567675313,
+      "median": 0.27823448181152344,
+      "minimum": 0.26607513427734375,
+      "maximum": 0.31280517578125
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.15860373333333344,
+      "sd": 0.015087679341472713,
+      "median": 0.16519800000000112,
+      "minimum": 0.1316216666666673,
+      "maximum": 0.16578033333333325
+    },
+    {
+      "config": {
+        "n_agents": 1
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.09293959998899481,
+      "sd": 0.0005149328124447905,
+      "median": 0.09279899995817686,
+      "minimum": 0.09230199998455646,
+      "maximum": 0.09370099996885983
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.25053539999930763,
+      "sd": 0.028041808857077674,
+      "median": 0.2608980000786687,
+      "minimum": 0.20750399994540203,
+      "maximum": 0.27379800002336196
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.2863385999546608,
+      "sd": 0.01762331041838508,
+      "median": 0.2956029998131271,
+      "minimum": 0.2665050000132396,
+      "maximum": 0.30189699998572905
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.25075939998941976,
+      "sd": 0.004823209762364306,
+      "median": 0.2498709999372295,
+      "minimum": 0.24594799992883054,
+      "maximum": 0.2587609999977758
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.4660606384277344,
+      "sd": 0.05110489868841368,
+      "median": 0.49233436584472656,
+      "minimum": 0.396728515625,
+      "maximum": 0.5099773406982422
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.4046916961669922,
+      "sd": 0.053074139210764114,
+      "median": 0.41294097900390625,
+      "minimum": 0.3228187561035156,
+      "maximum": 0.4703998565673828
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.25592860000000006,
+      "sd": 0.0014380643510553467,
+      "median": 0.25576166666666644,
+      "minimum": 0.25405800000000056,
+      "maximum": 0.25779466666666667
+    },
+    {
+      "config": {
+        "n_agents": 2
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.15250559995934054,
+      "sd": 0.0040621734460772095,
+      "median": 0.1507989999822712,
+      "minimum": 0.14879799982736586,
+      "maximum": 0.1591989999951693
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.40951180006345567,
+      "sd": 0.048184426067841866,
+      "median": 0.40050300003713346,
+      "minimum": 0.36419500020201667,
+      "maximum": 0.47945200000754085
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.4761220000148114,
+      "sd": 0.06002808920910015,
+      "median": 0.4518970000617628,
+      "minimum": 0.41191099990101065,
+      "maximum": 0.5615880000107154
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.2545478000001822,
+      "sd": 0.007896592728897455,
+      "median": 0.2524069999481071,
+      "minimum": 0.2478979999978037,
+      "maximum": 0.2678000000742031
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.5793571472167969,
+      "sd": 0.09478405501888182,
+      "median": 0.6303787231445312,
+      "minimum": 0.4661083221435547,
+      "maximum": 0.6685256958007812
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.589752197265625,
+      "sd": 0.028659162795613435,
+      "median": 0.5786418914794922,
+      "minimum": 0.55694580078125,
+      "maximum": 0.6260871887207031
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.5242766666666663,
+      "sd": 0.02469690053652663,
+      "median": 0.5076430000000001,
+      "minimum": 0.5055060000000011,
+      "maximum": 0.5542836666666651
+    },
+    {
+      "config": {
+        "n_agents": 5
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.23837739998384677,
+      "sd": 0.0019056574080216786,
+      "median": 0.23784999999065803,
+      "minimum": 0.23639900007310644,
+      "maximum": 0.24129700000230514
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.5652719999659439,
+      "sd": 0.05493747367572673,
+      "median": 0.5466970000043148,
+      "minimum": 0.5156809999959933,
+      "maximum": 0.6480800000190357
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.7017209999844454,
+      "sd": 0.025679289612827404,
+      "median": 0.6913959998655628,
+      "minimum": 0.6750910001755983,
+      "maximum": 0.7397959999480008
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.25447560006455205,
+      "sd": 0.006605479442524634,
+      "median": 0.25129800019385584,
+      "minimum": 0.2502690001620067,
+      "maximum": 0.2659980000032647
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.6022453308105469,
+      "sd": 0.06455290349665237,
+      "median": 0.6110668182373047,
+      "minimum": 0.5023479461669922,
+      "maximum": 0.6809234619140625
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.9585857391357422,
+      "sd": 0.03021460507652276,
+      "median": 0.946044921875,
+      "minimum": 0.9257793426513672,
+      "maximum": 0.9987354278564453
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.9365672666666679,
+      "sd": 0.017969622175585377,
+      "median": 0.9469539999999992,
+      "minimum": 0.9155240000000031,
+      "maximum": 0.9519006666666667
+    },
+    {
+      "config": {
+        "n_agents": 10
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.5570084000169118,
+      "sd": 0.010024913092592388,
+      "median": 0.5532970000103887,
+      "minimum": 0.5477029999383376,
+      "maximum": 0.5729850000193437
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 1.1547080000127607,
+      "sd": 0.15399097354387312,
+      "median": 1.1257080000177666,
+      "minimum": 1.0241059999316349,
+      "maximum": 1.410502999988239
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 1.343497999982901,
+      "sd": 0.14191778368595276,
+      "median": 1.352825999902052,
+      "minimum": 1.1702020001393976,
+      "maximum": 1.5176099999507642
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.2887997999664549,
+      "sd": 0.03457663962346394,
+      "median": 0.28403599998227946,
+      "minimum": 0.24916200004554412,
+      "maximum": 0.3445930000225417
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 1.7374038696289062,
+      "sd": 0.07657531917268588,
+      "median": 1.7056465148925781,
+      "minimum": 1.6655921936035156,
+      "maximum": 1.8384456634521484
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 2.1639347076416016,
+      "sd": 0.07280192418456356,
+      "median": 2.15911865234375,
+      "minimum": 2.0911693572998047,
+      "maximum": 2.2487640380859375
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 2.2459227999999998,
+      "sd": 0.043948629534062485,
+      "median": 2.2327383333333333,
+      "minimum": 2.2009593333333313,
+      "maximum": 2.297971333333334
+    },
+    {
+      "config": {
+        "n_agents": 25
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 1.5018701999906625,
+      "sd": 0.047447643966330236,
+      "median": 1.5196939998531889,
+      "minimum": 1.4192250000633067,
+      "maximum": 1.53974800002743
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 2.3501848000478276,
+      "sd": 0.21140497206079173,
+      "median": 2.387391000183925,
+      "minimum": 2.016379999986384,
+      "maximum": 2.603792000059002
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 2.754373600009785,
+      "sd": 0.31881004158534826,
+      "median": 2.7275979999785704,
+      "minimum": 2.4132250000548083,
+      "maximum": 3.1523659999947995
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.31710300000895586,
+      "sd": 0.028727500266842548,
+      "median": 0.31105500011108234,
+      "minimum": 0.2775889999497849,
+      "maximum": 0.3554339999709555
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 3.7241458892822266,
+      "sd": 0.09875989983604148,
+      "median": 3.790616989135742,
+      "minimum": 3.6041736602783203,
+      "maximum": 3.8008689880371094
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 5.4290771484375,
+      "sd": 0.10070206410576375,
+      "median": 5.404472351074219,
+      "minimum": 5.307197570800781,
+      "maximum": 5.565404891967773
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 4.619481933333334,
+      "sd": 0.021172023331903107,
+      "median": 4.6326073333333335,
+      "minimum": 4.587101000000001,
+      "maximum": 4.635864000000001
+    },
+    {
+      "config": {
+        "n_agents": 50
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 2.488644400045814,
+      "sd": 0.04628195526795421,
+      "median": 2.475709000009374,
+      "minimum": 2.4559790001603687,
+      "maximum": 2.5690549999808354
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 8.36824380003236,
+      "sd": 0.4223162972918987,
+      "median": 8.245528999964336,
+      "minimum": 7.953773000053843,
+      "maximum": 9.057229000063671
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 13.538472600009754,
+      "sd": 0.49499194369043886,
+      "median": 13.367857000048389,
+      "minimum": 13.033274999997957,
+      "maximum": 14.331723999987389
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.5409815999769307,
+      "sd": 0.2531698402615959,
+      "median": 0.6424519999654876,
+      "minimum": 0.2609199999596967,
+      "maximum": 0.7808070000123735
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 5.848217010498047,
+      "sd": 0.14793554874356896,
+      "median": 5.843639373779297,
+      "minimum": 5.690813064575195,
+      "maximum": 6.018161773681641
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 10.303783416748047,
+      "sd": 0.09093510895480413,
+      "median": 10.248184204101562,
+      "minimum": 10.236263275146484,
+      "maximum": 10.447978973388672
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 7.087881333333334,
+      "sd": 0.03458916851254032,
+      "median": 7.082345,
+      "minimum": 7.049114666666666,
+      "maximum": 7.140720000000001
+    },
+    {
+      "config": {
+        "n_agents": 75
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "frames",
+      "unit": "",
+      "n": 5,
+      "mean": 240.0,
+      "sd": 0.0,
+      "median": 240.0,
+      "minimum": 240.0,
+      "maximum": 240.0
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "overruns",
+      "unit": "",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "frame_p50_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 6.61666440001909,
+      "sd": 0.16485307544563035,
+      "median": 6.626894999953947,
+      "minimum": 6.376219999992827,
+      "maximum": 6.805437999901187
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "frame_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 13.93616020002355,
+      "sd": 0.652916464187599,
+      "median": 13.96277399999235,
+      "minimum": 13.208992000045328,
+      "maximum": 14.640272999940862
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "frame_max_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 19.073723400038034,
+      "sd": 1.635063877828859,
+      "median": 19.38044799999261,
+      "minimum": 16.834163000112312,
+      "maximum": 21.175618000029317
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "release_jitter_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 0.4609988000083831,
+      "sd": 0.18041993968648512,
+      "median": 0.41724300001533265,
+      "minimum": 0.29693200008296117,
+      "maximum": 0.7369219999873167
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "telemetry_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 8.710336685180664,
+      "sd": 0.5695390804892577,
+      "median": 8.401632308959961,
+      "minimum": 8.203744888305664,
+      "maximum": 9.55510139465332
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "actuation_lat_p99_ms",
+      "unit": "ms",
+      "n": 5,
+      "mean": 10.894489288330078,
+      "sd": 0.5733082082461425,
+      "median": 10.948419570922852,
+      "minimum": 9.961843490600586,
+      "maximum": 11.417627334594727
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "core_cpu_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 10.1637768,
+      "sd": 0.06865464860145123,
+      "median": 10.136231,
+      "minimum": 10.111199333333335,
+      "maximum": 10.275608666666667
+    },
+    {
+      "config": {
+        "n_agents": 100
+      },
+      "method": "core",
+      "metric": "stale_pct",
+      "unit": "%",
+      "n": 5,
+      "mean": 0.0,
+      "sd": 0.0,
+      "median": 0.0,
+      "minimum": 0.0,
+      "maximum": 0.0
+    }
+  ],
+  "comparisons": [],
+  "limit_failures": []
+}

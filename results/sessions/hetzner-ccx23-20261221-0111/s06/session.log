@@ -1,0 +1,201 @@
+2026-12-21T05:59:50Z session results/sessions/hetzner-ccx23-20261221-0111/s06: specs experiments/specs/x0-e1.toml experiments/specs/x0-e2.toml experiments/specs/x0-e3.toml experiments/specs/x0-e4.toml 
+2026-12-21T05:59:50Z python: Python 3.13.18
+2026-12-21T05:59:50Z packages: as in constraints/reference-wsl2.txt
+code: {'commit': '5275d94ede069c2502952453282cd4a0c4b56013', 'branch': 'main', 'dirty': False}
+2026-12-21T05:59:50Z settling for 60 s
+2026-12-21T06:00:50Z broker started on CPU 0 (pid 1038)
+2026-12-21T06:00:51Z running the specifications
+[X0-E1] 40 trials planned, 0 already done
+[X0-E1] trial 1/40: evaluation seed=1 method=core config={'n_agents': 1}
+[X0-E1]   -> ok
+[X0-E1] trial 2/40: evaluation seed=1 method=core config={'n_agents': 2}
+[X0-E1]   -> ok
+[X0-E1] trial 3/40: evaluation seed=1 method=core config={'n_agents': 5}
+[X0-E1]   -> ok
+[X0-E1] trial 4/40: evaluation seed=1 method=core config={'n_agents': 10}
+[X0-E1]   -> ok
+[X0-E1] trial 5/40: evaluation seed=1 method=core config={'n_agents': 25}
+[X0-E1]   -> ok
+[X0-E1] trial 6/40: evaluation seed=1 method=core config={'n_agents': 50}
+[X0-E1]   -> ok
+[X0-E1] trial 7/40: evaluation seed=1 method=core config={'n_agents': 75}
+[X0-E1]   -> ok
+[X0-E1] trial 8/40: evaluation seed=1 method=core config={'n_agents': 100}
+[X0-E1]   -> ok
+[X0-E1] trial 9/40: evaluation seed=2 method=core config={'n_agents': 1}
+[X0-E1]   -> ok
+[X0-E1] trial 10/40: evaluation seed=2 method=core config={'n_agents': 2}
+[X0-E1]   -> ok
+[X0-E1] trial 11/40: evaluation seed=2 method=core config={'n_agents': 5}
+[X0-E1]   -> ok
+[X0-E1] trial 12/40: evaluation seed=2 method=core config={'n_agents': 10}
+[X0-E1]   -> ok
+[X0-E1] trial 13/40: evaluation seed=2 method=core config={'n_agents': 25}
+[X0-E1]   -> ok
+[X0-E1] trial 14/40: evaluation seed=2 method=core config={'n_agents': 50}
+[X0-E1]   -> ok
+[X0-E1] trial 15/40: evaluation seed=2 method=core config={'n_agents': 75}
+[X0-E1]   -> ok
+[X0-E1] trial 16/40: evaluation seed=2 method=core config={'n_agents': 100}
+[X0-E1]   -> ok
+[X0-E1] trial 17/40: evaluation seed=3 method=core config={'n_agents': 1}
+[X0-E1]   -> ok
+[X0-E1] trial 18/40: evaluation seed=3 method=core config={'n_agents': 2}
+[X0-E1]   -> ok
+[X0-E1] trial 19/40: evaluation seed=3 method=core config={'n_agents': 5}
+[X0-E1]   -> ok
+[X0-E1] trial 20/40: evaluation seed=3 method=core config={'n_agents': 10}
+[X0-E1]   -> ok
+[X0-E1] trial 21/40: evaluation seed=3 method=core config={'n_agents': 25}
+[X0-E1]   -> ok
+[X0-E1] trial 22/40: evaluation seed=3 method=core config={'n_agents': 50}
+[X0-E1]   -> ok
+[X0-E1] trial 23/40: evaluation seed=3 method=core config={'n_agents': 75}
+[X0-E1]   -> ok
+[X0-E1] trial 24/40: evaluation seed=3 method=core config={'n_agents': 100}
+[X0-E1]   -> ok
+[X0-E1] trial 25/40: evaluation seed=4 method=core config={'n_agents': 1}
+[X0-E1]   -> ok
+[X0-E1] trial 26/40: evaluation seed=4 method=core config={'n_agents': 2}
+[X0-E1]   -> ok
+[X0-E1] trial 27/40: evaluation seed=4 method=core config={'n_agents': 5}
+[X0-E1]   -> ok
+[X0-E1] trial 28/40: evaluation seed=4 method=core config={'n_agents': 10}
+[X0-E1]   -> ok
+[X0-E1] trial 29/40: evaluation seed=4 method=core config={'n_agents': 25}
+[X0-E1]   -> ok
+[X0-E1] trial 30/40: evaluation seed=4 method=core config={'n_agents': 50}
+[X0-E1]   -> ok
+[X0-E1] trial 31/40: evaluation seed=4 method=core config={'n_agents': 75}
+[X0-E1]   -> ok
+[X0-E1] trial 32/40: evaluation seed=4 method=core config={'n_agents': 100}
+[X0-E1]   -> ok
+[X0-E1] trial 33/40: evaluation seed=5 method=core config={'n_agents': 1}
+[X0-E1]   -> ok
+[X0-E1] trial 34/40: evaluation seed=5 method=core config={'n_agents': 2}
+[X0-E1]   -> ok
+[X0-E1] trial 35/40: evaluation seed=5 method=core config={'n_agents': 5}
+[X0-E1]   -> ok
+[X0-E1] trial 36/40: evaluation seed=5 method=core config={'n_agents': 10}
+[X0-E1]   -> ok
+[X0-E1] trial 37/40: evaluation seed=5 method=core config={'n_agents': 25}
+[X0-E1]   -> ok
+[X0-E1] trial 38/40: evaluation seed=5 method=core config={'n_agents': 50}
+[X0-E1]   -> ok
+[X0-E1] trial 39/40: evaluation seed=5 method=core config={'n_agents': 75}
+[X0-E1]   -> ok
+[X0-E1] trial 40/40: evaluation seed=5 method=core config={'n_agents': 100}
+[X0-E1]   -> ok
+[X0-E1] report: results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E1/20261221T060051Z/report.md
+[X0-E2] 15 trials planned, 0 already done
+[X0-E2] trial 1/15: evaluation seed=1 method=core config={'n_agents': 10}
+[X0-E2]   -> ok
+[X0-E2] trial 2/15: evaluation seed=1 method=core config={'n_agents': 25}
+[X0-E2]   -> ok
+[X0-E2] trial 3/15: evaluation seed=1 method=core config={'n_agents': 50}
+[X0-E2]   -> ok
+[X0-E2] trial 4/15: evaluation seed=2 method=core config={'n_agents': 10}
+[X0-E2]   -> ok
+[X0-E2] trial 5/15: evaluation seed=2 method=core config={'n_agents': 25}
+[X0-E2]   -> ok
+[X0-E2] trial 6/15: evaluation seed=2 method=core config={'n_agents': 50}
+[X0-E2]   -> ok
+[X0-E2] trial 7/15: evaluation seed=3 method=core config={'n_agents': 10}
+[X0-E2]   -> ok
+[X0-E2] trial 8/15: evaluation seed=3 method=core config={'n_agents': 25}
+[X0-E2]   -> ok
+[X0-E2] trial 9/15: evaluation seed=3 method=core config={'n_agents': 50}
+[X0-E2]   -> ok
+[X0-E2] trial 10/15: evaluation seed=4 method=core config={'n_agents': 10}
+[X0-E2]   -> ok
+[X0-E2] trial 11/15: evaluation seed=4 method=core config={'n_agents': 25}
+[X0-E2]   -> ok
+[X0-E2] trial 12/15: evaluation seed=4 method=core config={'n_agents': 50}
+[X0-E2]   -> ok
+[X0-E2] trial 13/15: evaluation seed=5 method=core config={'n_agents': 10}
+[X0-E2]   -> ok
+[X0-E2] trial 14/15: evaluation seed=5 method=core config={'n_agents': 25}
+[X0-E2]   -> ok
+[X0-E2] trial 15/15: evaluation seed=5 method=core config={'n_agents': 50}
+[X0-E2]   -> ok
+[X0-E2] report: results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E2/20261221T062452Z/report.md
+[X0-E3] 15 trials planned, 0 already done
+[X0-E3] trial 1/15: evaluation seed=1 method=core config={'loss': 0.0}
+[X0-E3]   -> ok
+[X0-E3] trial 2/15: evaluation seed=1 method=core config={'loss': 0.05}
+[X0-E3]   -> ok
+[X0-E3] trial 3/15: evaluation seed=1 method=core config={'loss': 0.1}
+[X0-E3]   -> ok
+[X0-E3] trial 4/15: evaluation seed=2 method=core config={'loss': 0.0}
+[X0-E3]   -> ok
+[X0-E3] trial 5/15: evaluation seed=2 method=core config={'loss': 0.05}
+[X0-E3]   -> ok
+[X0-E3] trial 6/15: evaluation seed=2 method=core config={'loss': 0.1}
+[X0-E3]   -> ok
+[X0-E3] trial 7/15: evaluation seed=3 method=core config={'loss': 0.0}
+[X0-E3]   -> ok
+[X0-E3] trial 8/15: evaluation seed=3 method=core config={'loss': 0.05}
+[X0-E3]   -> ok
+[X0-E3] trial 9/15: evaluation seed=3 method=core config={'loss': 0.1}
+[X0-E3]   -> ok
+[X0-E3] trial 10/15: evaluation seed=4 method=core config={'loss': 0.0}
+[X0-E3]   -> ok
+[X0-E3] trial 11/15: evaluation seed=4 method=core config={'loss': 0.05}
+[X0-E3]   -> ok
+[X0-E3] trial 12/15: evaluation seed=4 method=core config={'loss': 0.1}
+[X0-E3]   -> ok
+[X0-E3] trial 13/15: evaluation seed=5 method=core config={'loss': 0.0}
+[X0-E3]   -> ok
+[X0-E3] trial 14/15: evaluation seed=5 method=core config={'loss': 0.05}
+[X0-E3]   -> ok
+[X0-E3] trial 15/15: evaluation seed=5 method=core config={'loss': 0.1}
+[X0-E3]   -> ok
+[X0-E3] report: results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E3/20261221T063621Z/report.md
+[X0-E4] 20 trials planned, 0 already done
+[X0-E4] trial 1/20: evaluation seed=1 method=core config={'n_agents': 0}
+[X0-E4]   -> ok
+[X0-E4] trial 2/20: evaluation seed=1 method=core config={'n_agents': 10}
+[X0-E4]   -> ok
+[X0-E4] trial 3/20: evaluation seed=1 method=core config={'n_agents': 50}
+[X0-E4]   -> ok
+[X0-E4] trial 4/20: evaluation seed=1 method=core config={'n_agents': 100}
+[X0-E4]   -> ok
+[X0-E4] trial 5/20: evaluation seed=2 method=core config={'n_agents': 0}
+[X0-E4]   -> ok
+[X0-E4] trial 6/20: evaluation seed=2 method=core config={'n_agents': 10}
+[X0-E4]   -> ok
+[X0-E4] trial 7/20: evaluation seed=2 method=core config={'n_agents': 50}
+[X0-E4]   -> ok
+[X0-E4] trial 8/20: evaluation seed=2 method=core config={'n_agents': 100}
+[X0-E4]   -> ok
+[X0-E4] trial 9/20: evaluation seed=3 method=core config={'n_agents': 0}
+[X0-E4]   -> ok
+[X0-E4] trial 10/20: evaluation seed=3 method=core config={'n_agents': 10}
+[X0-E4]   -> ok
+[X0-E4] trial 11/20: evaluation seed=3 method=core config={'n_agents': 50}
+[X0-E4]   -> ok
+[X0-E4] trial 12/20: evaluation seed=3 method=core config={'n_agents': 100}
+[X0-E4]   -> ok
+[X0-E4] trial 13/20: evaluation seed=4 method=core config={'n_agents': 0}
+[X0-E4]   -> ok
+[X0-E4] trial 14/20: evaluation seed=4 method=core config={'n_agents': 10}
+[X0-E4]   -> ok
+[X0-E4] trial 15/20: evaluation seed=4 method=core config={'n_agents': 50}
+[X0-E4]   -> ok
+[X0-E4] trial 16/20: evaluation seed=4 method=core config={'n_agents': 100}
+[X0-E4]   -> ok
+[X0-E4] trial 17/20: evaluation seed=5 method=core config={'n_agents': 0}
+[X0-E4]   -> ok
+[X0-E4] trial 18/20: evaluation seed=5 method=core config={'n_agents': 10}
+[X0-E4]   -> ok
+[X0-E4] trial 19/20: evaluation seed=5 method=core config={'n_agents': 50}
+[X0-E4]   -> ok
+[X0-E4] trial 20/20: evaluation seed=5 method=core config={'n_agents': 100}
+[X0-E4]   -> ok
+[X0-E4] report: results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E4/20261221T064519Z/report.md
+2026-12-21T06:57:06Z runner exit status 1
+2026-12-21T06:57:06Z check results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E1/20261221T060051Z: FAIL: trial 40 (seed 5, core, {"n_agents": 100}): overruns = 1, required <= 0
+2026-12-21T06:57:06Z check results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E2/20261221T062452Z: PASS: all limits hold
+2026-12-21T06:57:06Z check results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E3/20261221T063621Z: PASS: all limits hold
+2026-12-21T06:57:06Z check results/sessions/hetzner-ccx23-20261221-0111/s06/X0-E4/20261221T064519Z: PASS: all limits hold
+2026-12-21T06:57:06Z session ended with exit status 1
