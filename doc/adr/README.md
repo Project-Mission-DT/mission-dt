@@ -13,6 +13,7 @@ with a new record that names it.
 | [0003](0003-repository-versioning-branches-and-pull-requests.md) | Repository versioning, branches and pull requests | Accepted | 2026-12-19 |
 | [0004](0004-experiment-runner-and-trial-level-statistics.md) | Experiment runner and trial-level statistics | Accepted | 2026-12-19 |
 | [0005](0005-reference-machine-for-timing-experiments.md) | Reference machine for timing experiments | Accepted | 2026-12-21 |
+| [0006](0006-link-emulation-and-fault-injection.md) | Link emulation and fault injection | Accepted | 2026-12-21 |
 
 ## Template
 

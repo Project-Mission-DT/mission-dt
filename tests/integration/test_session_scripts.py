@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -125,6 +126,12 @@ def test_sessions_run_and_the_batch_closes(
     assert "sessions ok: 2 of 2" in text
     assert "archive: ~/mission-dt-batch.zip" in text
     assert text.startswith("batch batch\n")
+    # batch.txt does not name the copy's folder, and the archive holds the
+    # same batch.txt as the batch folder.
+    assert str(copy) not in text
+    with zipfile.ZipFile(tmp_path / "mission-dt-batch.zip") as archive:
+        packed = next(n for n in archive.namelist() if n.endswith("batch.txt"))
+        assert archive.read(packed).decode() == text
     # The session summaries name no folder of the machine.
     summaries = list(batch.glob("sessions-*"))
     assert summaries

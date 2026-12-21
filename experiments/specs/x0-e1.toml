@@ -31,7 +31,7 @@ rules = [
     "A trial counts only if the core ran it to the end; failed trials are reported, never repeated silently.",
     "Pass: in every trial, frame_p99_ms <= 125 and overruns = 0.",
     "Regression check against baseline sessions (ADR 0004): the session median of a directed metric may not exceed the 99% prediction bound of one new session, and never counts below its floor; a regression is a deviation found again in a second session of the same code.",
-    "Run on the reference machine (decision D42), inside WSL2, pinned to one core with taskset -c 0.",
+    "Timing runs pin the broker and the core to one core with taskset; the manifest names the machine, and only runs of the reference machine form baselines (ADR 0005).",
 ]
 
 [[metrics]]

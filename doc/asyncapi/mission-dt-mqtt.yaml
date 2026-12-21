@@ -1,13 +1,15 @@
 asyncapi: 3.0.0
 info:
   title: Mission-DT MQTT contract
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Messages between the vehicles (virtual agents, or physical vehicles
     through the MAVLink-to-MQTT adapter) and the Mission-DT core.
-    This is the contract of Paper 1 (tag v1.0-sbesc2026), described as it
-    stands, with no change. Topic, QoS and payload changes are recorded
-    here and in a decision record (doc/adr) in the package that makes them.
+    Version 1.0.0 was the contract of Paper 1 (tag v1.0-sbesc2026).
+    Version 1.1.0 (package P1, ADR 0006) adds a per-vehicle sequence
+    number to the actuation messages. Topic, QoS and payload changes are
+    recorded here and in a decision record (doc/adr) in the package that
+    makes them.
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
@@ -165,7 +167,7 @@ components:
       payload:
         type: object
         additionalProperties: false
-        required: [tau, alpha, t_pub]
+        required: [tau, alpha, t_pub, seq]
         properties:
           tau:
             type: number
@@ -185,6 +187,13 @@ components:
           t_pub:
             type: number
             description: Publication time, Unix seconds.
+          seq:
+            type: integer
+            minimum: 1
+            description: |
+              Sequence number of the commands to this vehicle, from 1 and
+              increasing by one per message (ADR 0006); a gap at the
+              receiver is a lost command.
           avoid:
             type: boolean
             description: True when the separation rule produced the command.

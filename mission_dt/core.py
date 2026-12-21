@@ -3,8 +3,10 @@ Mission-DT core, rewritten on top of the formal model (mission_dt/model.py).
 
 The core only does I/O: it collects z^t from MQTT, calls
 (M^t, u^t) = mission_transition(H_M^t, z^t, omega^t) once per frame, and publishes u^t.
-The MQTT contract (topics, QoS, payload fields) is unchanged, so the
-virtual agents, the viewer and the experiment scripts work as before.
+The MQTT contract of Paper 1 (topics, QoS, payload fields) is kept, so the
+virtual agents, the viewer and the experiment scripts work as before; the
+only addition is a per-vehicle sequence number in the actuation messages
+(ADR 0006), which receivers that do not use it ignore.
 """
 
 import json
@@ -76,6 +78,8 @@ class MissionDT:
         self.viz_hook, self.on_frame = viz_hook, on_frame
         self._lock, self._stop = threading.Lock(), threading.Event()
         self._pending = defaultdict(list)
+        # per-vehicle sequence number of the actuation messages (ADR 0006)
+        self._act_seq = defaultdict(int)
         # metrics (same names as the original core)
         self.msg_latencies, self.frame_compute = [], []
         self.frame_overruns = self.frames = 0
@@ -145,7 +149,8 @@ class MissionDT:
                 if n > 1:
                     self.dup_updates += n - 1
             for k, a in A.items():
-                a = dict(a, t_pub=time.time())
+                self._act_seq[k] += 1
+                a = dict(a, t_pub=time.time(), seq=self._act_seq[k])
                 j = trig.get(k)
                 if j is not None:
                     a.update(avoid=True, trig_t=M.B[j].t, trig_id=j)
