@@ -129,6 +129,43 @@ python -m mission_dt.bench check <run dir> --baseline results/sessions/<batch> \
 Only deviations found in both sessions count as regressions; the others
 are printed as notes.
 
+### Sessions on a Linux server
+
+On a Linux server, such as a cloud server with dedicated vCPUs, a batch
+runs unattended with `scripts/run_batch_linux.sh`: the server reboots
+before every session, as each WSL2 session starts on a fresh virtual
+machine, and a systemd service runs one session after each boot as an
+unprivileged user. Prepare an Ubuntu 24.04 server once, as root:
+
+```bash
+apt update && apt -y full-upgrade
+apt install -y mosquitto git
+systemctl disable --now mosquitto
+systemctl disable --now apt-daily.timer apt-daily-upgrade.timer
+adduser --disabled-password --gecos "" mdt
+```
+
+Then, as `mdt`, install Python 3.13.18 with uv, clone the repository into
+`~/projetos/mission-dt` and install it with the frozen constraints, as in
+Setup (`uv venv --python 3.13.18 --seed .venv`). Start a batch as root,
+from that copy:
+
+```bash
+bash /home/mdt/projetos/mission-dt/scripts/run_batch_linux.sh start \
+    --sessions 5 --tag hetzner-ccx13
+mission-dt-batch status    # later, after logging in again
+```
+
+The server reboots at once and session s01 starts after the boot. The
+batch goes to `results/sessions/<tag>-<UTC date>-<UTC time>/` of that copy
+(`--quick` runs short sessions into `results/scratch/sessions/`), the log
+to `/var/log/mission-dt-batch.log`, and at the end
+`/home/mdt/mission-dt-<batch>.zip` packs the batch. An unplanned reboot
+does not stop a batch: the cut session is not repeated and `batch.txt`
+reports it. `mission-dt-batch stop` cancels a batch. Copy the archive
+with `scp` before deleting a cloud server; a server that is switched off
+is still billed.
+
 ### Reference machine
 
 Timing results come from one machine (ADR 0004): the maintainer's

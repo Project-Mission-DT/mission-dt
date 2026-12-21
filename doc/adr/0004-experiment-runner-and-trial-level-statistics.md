@@ -43,7 +43,11 @@ unseeded, so no trial could be repeated exactly.
 - **Sessions:** a session is one unattended pass over the specifications
   of an experiment on the reference machine (`scripts/run_session.sh`),
   each started on a fresh WSL2 virtual machine after a settling time
-  (`scripts/run_sessions.ps1`). Timing varies from session to session,
+  (`scripts/run_sessions.ps1`). On a Linux server the server reboots
+  before every session instead, and a systemd service runs one session
+  after each boot (`scripts/run_batch_linux.sh`); background package
+  updates are switched off there during the batches. Timing varies from
+  session to session,
   not only from trial to trial: two X0 sessions with the same code and
   packages differed by up to 43% on tail metrics below a few
   milliseconds, in both directions. Within a session, the trial stays the
@@ -72,7 +76,13 @@ unseeded, so no trial could be repeated exactly.
 - **Reference machine** for timing: the maintainer's Windows 10
   workstation, running the experiments inside WSL2 from a copy in the
   Linux file system, pinned to one core (`taskset -c 0`); other machines
-  are added later with the same specifications.
+  are added later with the same specifications. A cloud server with
+  dedicated vCPUs (Hetzner CCX13: 2 AMD vCPUs, 8 GB, Ubuntu 24.04, the
+  same Python and package versions) is under test with a five-session
+  batch, whose spread decides whether it serves as a second reference
+  (decision D46). A cloud server is created for each batch and deleted
+  afterwards; its processor model, recorded in every manifest, can change
+  from one server to the next.
 - **Reference environment:** the package versions of the reference
   machine are frozen in `constraints/reference-wsl2.txt` and change only
   in a commit of their own, followed by a new X0 baseline. Every manifest
@@ -97,7 +107,9 @@ unseeded, so no trial could be repeated exactly.
 - Reports state the counts of included, excluded and failed trials and
   the rules declared before running.
 - Timing results from different machines are not mixed; each report
-  names its machine and its package versions.
+  names its machine and its package versions. Batches of a server carry
+  its name in the batch name (for example
+  `results/sessions/hetzner-ccx13-20261221-0030/`).
 - CI installs without the frozen versions, so it tests the newest versions
   that `pyproject.toml` allows; a failure there that the reference machine
   does not show points to a package update.

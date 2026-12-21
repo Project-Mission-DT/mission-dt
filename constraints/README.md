@@ -25,5 +25,9 @@ two environments. Every run also records its package versions in
 `manifest.json`, and `python -m mission_dt.bench check --baseline` notes
 each package whose version differs from the baseline run.
 
+The cloud server under test (ADR 0004: Ubuntu 24.04, Python 3.13.18)
+installs with the same file, and its sessions check against it as on the
+reference machine.
+
 CI installs without this file, so it tests the newest versions that
 `pyproject.toml` allows.
