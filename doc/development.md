@@ -35,9 +35,11 @@ python -m pytest -m "unit or property"
 python -m pytest -m integration     # with the broker running
 ```
 
-The same checks run on GitHub Actions for every push and pull request
-(`.github/workflows/ci.yml`). With `HYPOTHESIS_PROFILE=ci` the property
-tests try more cases, as in CI. Coverage: add `--cov` to pytest.
+The same checks run on GitHub Actions for every pull request and every
+push to `main` (`.github/workflows/ci.yml`), five jobs in all. The macOS
+job uses an Intel runner, so tests on Apple silicon are run locally. With
+`HYPOTHESIS_PROFILE=ci` the property tests try more cases, as in CI.
+Coverage: add `--cov` to pytest.
 
 Rules for new code: type hints everywhere (mypy strict), a docstring for
 every public module, class and function, tests in the matching folder

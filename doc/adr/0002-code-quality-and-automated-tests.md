@@ -25,8 +25,8 @@ practices and PEP 8, with automated unit, integration and other tests.
   `unit` (`tests/unit` and the Paper 1 tests in `tests/`), `property`
   (`tests/property`, Hypothesis) and `integration` (`tests/integration`,
   needs Mosquitto on 127.0.0.1:1883). Coverage with pytest-cov.
-- **Continuous integration** with GitHub Actions on every push and pull
-  request: formatting, lint and types; unit and property tests on Linux,
+- **Continuous integration** with GitHub Actions on every pull request
+  and every push to `main` (until Dec 22, 2026, on every push): formatting, lint and types; unit and property tests on Linux,
   Windows and macOS; integration tests on Linux with Mosquitto.
 
 ## Alternatives considered
