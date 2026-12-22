@@ -1,5 +1,8 @@
 """The session scripts run a specification and close a batch.
 
+The trial fails when the output is buffered: session.log must show each
+trial as it ends.
+
 ``scripts/run_session.sh`` and ``scripts/finish_batch.sh`` drive the
 baseline sessions of ADR 0004. They need bash and taskset, so these tests
 run on Linux only.
@@ -13,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -28,9 +32,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 TRIAL_MODULE = """
+import sys
+
 from mission_dt.bench.records import TrialOutput
 
 def trial(params, method, seed):
+    if not sys.stdout.write_through:
+        raise RuntimeError("the runner's output is buffered")
     return TrialOutput(metrics={"value": float(params["n"] * seed)})
 """
 
@@ -69,6 +77,7 @@ def environment(tmp_path: Path, **extra: str) -> dict[str, str]:
             if p
         ),
     )
+    env.pop("PYTHONUNBUFFERED", None)  # the script itself must ask for it
     env.update(extra)
     return env
 
@@ -125,6 +134,12 @@ def test_sessions_run_and_the_batch_closes(
     assert "sessions ok: 2 of 2" in text
     assert "archive: ~/mission-dt-batch.zip" in text
     assert text.startswith("batch batch\n")
+    # batch.txt does not name the copy's folder, and the archive holds the
+    # same batch.txt as the batch folder.
+    assert str(copy) not in text
+    with zipfile.ZipFile(tmp_path / "mission-dt-batch.zip") as archive:
+        packed = next(n for n in archive.namelist() if n.endswith("batch.txt"))
+        assert archive.read(packed).decode() == text
     # The session summaries name no folder of the machine.
     summaries = list(batch.glob("sessions-*"))
     assert summaries

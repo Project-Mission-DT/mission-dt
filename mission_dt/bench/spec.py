@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..link import LinkConfigError, parse_link_config
+
 BETTER_VALUES = ("lower", "higher", "none")
 LIMIT_KINDS = ("max", "min")
 STATISTICS = ("median", "mean")
@@ -220,7 +222,7 @@ def parse_spec(data: Mapping[str, Any], source: str = "") -> ExperimentSpec:
     if pause_s < 0:
         raise SpecError("execution.pause_s must be >= 0")
 
-    return ExperimentSpec(
+    spec = ExperimentSpec(
         id=exp_id,
         title=str(exp.get("title", exp_id)),
         question=str(exp.get("question", "")),
@@ -239,6 +241,27 @@ def parse_spec(data: Mapping[str, Any], source: str = "") -> ExperimentSpec:
         source=source,
         raw=copy.deepcopy(dict(data)),
     )
+    _check_links(spec)
+    return spec
+
+
+def _check_links(spec: ExperimentSpec) -> None:
+    """Validate the link and fault configuration of every configuration.
+
+    Link errors (package P1, ADR 0006) show when the file is read, not
+    in the middle of a run.
+    """
+    for config in spec.configurations():
+        params = spec.trial_parameters(config)
+        if not any(
+            k in ("link", "faults") or k.startswith("link.") for k in params
+        ):
+            continue
+        try:
+            parse_link_config(params)
+        except LinkConfigError as exc:
+            where = f" (configuration {config})" if config else ""
+            raise SpecError(f"link{where}: {exc}") from exc
 
 
 def _table(data: Mapping[str, Any], key: str) -> Mapping[str, Any]:

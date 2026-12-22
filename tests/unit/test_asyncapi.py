@@ -73,12 +73,20 @@ def test_actuation_fields_match_the_command_functions(
     state = md.State(p=(-30.0, -51.0, 5.0))
     for domain in (md.AERIAL, md.SURFACE):
         cmd = md.lam(domain, state, (-30.001, -51.0, 10.0), params)
-        keys = set(cmd) | {"t_pub"}
+        keys = set(cmd) | {"t_pub", "seq"}  # added by the core
         assert keys <= set(schema["properties"])
         assert set(schema["required"]) <= keys
         assert 0.0 <= cmd["tau"] <= schema["properties"]["tau"]["maximum"]
     for extra in ("avoid", "trig_t", "trig_id"):
         assert extra in schema["properties"]
+
+
+def test_actuation_sequence_number(doc: dict[str, Any]) -> None:
+    """Commands carry a per-vehicle sequence number from 1 (ADR 0006)."""
+    schema = payload(doc, "Actuation")
+    assert "seq" in schema["required"]
+    assert schema["properties"]["seq"]["type"] == "integer"
+    assert schema["properties"]["seq"]["minimum"] == 1
 
 
 def test_register_payload(doc: dict[str, Any]) -> None:

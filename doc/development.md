@@ -74,6 +74,15 @@ Each run directory holds `manifest.json` (specification, machine,
 package versions, git commit), `trials.jsonl` (one line per trial),
 `raw/` (large per-trial data), `report.md` and `report.json`.
 
+### Link emulation
+
+Experiments can give each vehicle an emulated link with delay, loss,
+bursts, outages, partitions or a measured trace, and faulty vehicles
+(late, frozen, silent), declared in the specification (ADR 0006). Every
+trial with links writes a per-message record, `raw/<number>-links.csv`.
+`doc/link-emulation.md` describes the configuration and the record;
+`experiments/specs/link-check.toml` checks the links end to end.
+
 ### X0 after every package
 
 X0 runs the Paper 1 experiments E1 to E4 on the current core
@@ -81,6 +90,23 @@ X0 runs the Paper 1 experiments E1 to E4 on the current core
 session passes its limits (frame p99 at most 125 ms, no overrun) and
 shows no regression against the baseline sessions of the reference
 machine.
+
+#### The slowest frame at high N
+
+At 75 agents or more, the slowest frame of an X0-E1 trial
+(`frame_max_ms`) falls on nearly the same frame in most trials, on every
+machine: frame 128 at 100 agents in 42 of the 50 trials of the baseline
+batch, at about 2.6 times the trial median. The likely cause is one full
+collection of Python's garbage collector: it starts after a given number
+of allocated objects, which the core reaches at the same point of every
+run, and it holds the interpreter lock while it lasts. A diagnostic run
+showed one full collection at the slowest frame, and none with the
+collector turned off.
+
+The pause is far below the 125 ms deadline, so the code keeps the default
+collector and X0 keeps measuring it. Read `frame_max_ms` at high N as a
+property of the code more than of the machine, and use `frame_p50_ms` and
+`frame_p99_ms` to compare machines.
 
 ### Sessions and baselines
 

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import threading
 import time
 
+import paho.mqtt.client as mqtt
 import pytest
 
 from mission_dt.agents import BASE_LAT, BASE_LON, VirtualAgent, derive_seed
@@ -68,3 +71,47 @@ def test_seeded_agents_start_identically() -> None:
         info.wait_for_publish(timeout=5)
         a.cli.loop_stop()
         a.cli.disconnect()
+
+
+def test_actuation_carries_consecutive_sequence_numbers() -> None:
+    """The commands to each vehicle are numbered 1, 2, 3, ... (ADR 0006)."""
+    seen: dict[str, list[int]] = {}
+    lock = threading.Lock()
+
+    def on_message(
+        cli: mqtt.Client, userdata: object, msg: mqtt.MQTTMessage
+    ) -> None:
+        aid = msg.topic.split("/")[2]
+        seq = json.loads(msg.payload)["seq"]
+        with lock:
+            seen.setdefault(aid, []).append(seq)
+
+    listener = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2, client_id="it-seq-listener"
+    )
+    listener.on_message = on_message
+    listener.connect("127.0.0.1", 1883)
+    listener.subscribe("missiondt/agents/+/actuation", qos=0)
+    listener.loop_start()
+    agents = start_agents("sq", 2, seed=7)
+    core = MissionDT()
+    goals = {
+        a.aid: (
+            BASE_LAT + 0.001,
+            BASE_LON,
+            10.0 if a.domain == "aerial" else 0,
+        )
+        for a in agents
+    }
+    for a in agents:
+        a.start()
+    core.run(DURATION_S, goals=goals)
+    for a in agents:
+        a.join(timeout=10)
+    time.sleep(0.3)  # let the last commands reach the listener
+    listener.loop_stop()
+    listener.disconnect()
+    for a in agents:
+        seqs = seen.get(a.aid, [])
+        assert seqs, f"no command to {a.aid}"
+        assert seqs == list(range(1, len(seqs) + 1))

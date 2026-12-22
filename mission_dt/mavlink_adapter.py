@@ -15,18 +15,24 @@ Telemetry: the adapter requests GLOBAL_POSITION_INT and ATTITUDE at 50 Hz and
 publishes one of every six position samples (8.33 Hz), the publication rate of
 the virtual agents (--publish-all: every 50 Hz sample).
 
-Actuation: the adapter discards a command older than T_f (t_pub of the core)
-and passes the others to the autopilot in GUIDED mode as SET_ATTITUDE_TARGET
+Actuation: the adapter discards a command older than T_f (t_pub of the core;
+--max-cmd-age-ms changes the limit, ADR 0006) and passes the others to the autopilot in GUIDED mode as SET_ATTITUDE_TARGET
 with the attitude ignored: body yaw rate = YAW_GAIN * alpha (rad/s) and
 thrust = tau, which ArduRover maps to a target speed of tau * WP_SPEED.
 YAW_GAIN and WP_SPEED = 2 m/s match the kinematic model of the virtual
 surface agents (mission_dt/agents.py). Geofence and failsafe functions of the
 autopilot stay active and override the mission twin.
 
+With a link (mission_dt.link.VehicleLink, ADR 0006) the telemetry and the
+commands pass through the emulated link of the vehicle, and its faults
+(late, frozen, silent) apply; without one the adapter runs as in Paper 1.
+Experiments build the link in Python; the command line has no link
+option yet (it comes with the SITL experiment X5).
+
 Usage (one process per vehicle):
     python -m mission_dt.mavlink_adapter --id boat1 --mavlink tcp:127.0.0.1:5760 \
         --mqtt-host <ground-station broker> [--mqtt-port 1883] [--domain surface] \
-        [--publish-all] [--metrics out.json]
+        [--publish-all] [--max-cmd-age-ms 125] [--metrics out.json]
 SIGTERM or SIGINT stops the vehicle (tau = 0), disarms it, removes the
 retained registration, and writes the metrics file.
 """
@@ -62,8 +68,16 @@ class MavlinkAdapter:
         mqtt_port=1883,
         domain="surface",
         decimate=True,
+        link=None,
+        max_cmd_age_s=T_F,
     ):
         self.aid, self.domain = agent_id, domain
+        self.link = link  # emulated link (ADR 0006); None: Paper 1 behaviour
+        self.max_cmd_age_s = max_cmd_age_s
+        self.act_seqs = []  # seq of every command passed to the autopilot
+        self._frozen = None  # reported state held by a frozen fault
+        self._down_count = 0  # commands received (index without seq)
+        self._pub_lock = threading.Lock()
         self.publish_every = DECIM if decimate else 1
         for attempt in range(60):  # the autopilot may still be starting
             try:
@@ -90,7 +104,7 @@ class MavlinkAdapter:
         self.act_latencies = []  # core publish -> adapter receive (s)
         self.swarm = []  # (trig_id, latency s) of corrective commands
         self.cmd_sent = 0  # SET_ATTITUDE_TARGET sent to the autopilot
-        self.cmd_discarded = 0  # commands older than T_f
+        self.cmd_discarded = 0  # commands older than max_cmd_age_s
         self.act_to_mav = []  # adapter receive -> MAVLink send (s)
         self.track = []  # (t, lat, lon, speed m/s, yaw rad) at 8.33 Hz
 
@@ -190,11 +204,23 @@ class MavlinkAdapter:
     def _on_act(self, cli, ud, msg):
         now = time.time()
         a = json.loads(msg.payload)
+        if self.link is None:
+            self._apply_act(a, now)
+            return
+        self._down_count += 1
+        seq = a.get("seq")
+        index = seq if isinstance(seq, int) and seq >= 1 else self._down_count
+        self.link.receive_down(
+            index, lambda a=a: self._apply_act(a, time.time())
+        )
+
+    def _apply_act(self, a, now):
         age = now - a["t_pub"]
         self.act_latencies.append(age)
-        if age > T_F:
+        if age > self.max_cmd_age_s:
             self.cmd_discarded += 1
             return
+        self.act_seqs.append(a.get("seq"))
         if a.get("avoid") and a.get("trig_t"):
             self.swarm.append((a.get("trig_id"), now - a["trig_t"]))
         self._send_cmd(a["tau"], a["alpha"])
@@ -209,24 +235,50 @@ class MavlinkAdapter:
         v = -vn * math.sin(yaw) + ve * math.cos(yaw)  # body right
         lat, lon = gpi.lat / 1e7, gpi.lon / 1e7
         self.seq += 1
-        p = json.dumps(
-            {
-                "t_pub": time.time(),
-                "seq": self.seq,
-                "gps": [lat, lon, gpi.relative_alt / 1000.0],
-                "att": [self.att[0], self.att[1], yaw]
-                if self.att
-                else [0.0, 0.0, yaw],
-                "vel": [u, v, gpi.vz / 100.0],
-                "vb": self.vb,
-                "t_boot_ms": gpi.time_boot_ms,
-            }
-        )
-        self.cli.publish(f"missiondt/agents/{self.aid}/telemetry", p, qos=0)
-        self.sample_age.append(time.time() - t_rx)
-        self.msgs_out += 1
-        self.bytes_out += len(p)
+        body = {
+            "t_pub": time.time(),
+            "seq": self.seq,
+            "gps": [lat, lon, gpi.relative_alt / 1000.0],
+            "att": [self.att[0], self.att[1], yaw]
+            if self.att
+            else [0.0, 0.0, yaw],
+            "vel": [u, v, gpi.vz / 100.0],
+            "vb": self.vb,
+            "t_boot_ms": gpi.time_boot_ms,
+        }
+        if self.link is None:
+            p = json.dumps(body)
+            self.cli.publish(
+                f"missiondt/agents/{self.aid}/telemetry", p, qos=0
+            )
+            self.sample_age.append(time.time() - t_rx)
+            self.msgs_out += 1
+            self.bytes_out += len(p)
+        else:
+            # a frozen fault repeats the state reported when it began
+            if self.link.frozen():
+                if self._frozen is None:
+                    self._frozen = body
+                else:
+                    body = dict(
+                        self._frozen, t_pub=body["t_pub"], seq=body["seq"]
+                    )
+            else:
+                self._frozen = None
+            p = json.dumps(body)
+            self.link.send_up(
+                self.seq, lambda p=p, t_rx=t_rx: self._publish_payload(p, t_rx)
+            )
         self.track.append((time.time(), lat, lon, math.hypot(vn, ve), yaw))
+
+    def _publish_payload(self, p, t_rx):
+        with self._pub_lock:
+            self.cli.publish(
+                f"missiondt/agents/{self.aid}/telemetry", p, qos=0
+            )
+            self.sample_age.append(time.time() - t_rx)
+            self.msgs_out += 1
+            self.bytes_out += len(p)
 
     def run(self):
         while not self._stop.is_set():
@@ -249,6 +301,8 @@ class MavlinkAdapter:
 
     def shutdown(self):
         self.cli.unsubscribe(f"missiondt/agents/{self.aid}/actuation")
+        if self.link is not None:
+            self.link.close()
         self._send_cmd(0.0, 0.0)
         with self._tx:
             self.mav.set_mode("HOLD")
@@ -273,6 +327,7 @@ class MavlinkAdapter:
             "bytes_out": self.bytes_out,
             "cmd_sent": self.cmd_sent,
             "cmd_discarded": self.cmd_discarded,
+            "max_cmd_age_ms": self.max_cmd_age_s * 1e3,
             "raw_sample_age_ms": [x * 1e3 for x in self.sample_age],
             "raw_act_lat_ms": [x * 1e3 for x in self.act_latencies],
             "raw_act_to_mav_ms": [x * 1e3 for x in self.act_to_mav],
@@ -295,8 +350,16 @@ def main():
         action="store_true",
         help="publish every 50 Hz position sample (default: one of every six, 8.33 Hz)",
     )
+    ap.add_argument(
+        "--max-cmd-age-ms",
+        type=float,
+        default=T_F * 1e3,
+        help="discard commands older than this (default: one frame, 125 ms)",
+    )
     ap.add_argument("--metrics")
     args = ap.parse_args()
+    if args.max_cmd_age_ms <= 0:
+        ap.error("--max-cmd-age-ms must be > 0")
     ad = MavlinkAdapter(
         args.id,
         args.mavlink,
@@ -304,6 +367,7 @@ def main():
         args.mqtt_port,
         args.domain,
         not args.publish_all,
+        max_cmd_age_s=args.max_cmd_age_ms / 1e3,
     )
     signal.signal(signal.SIGTERM, lambda *_: ad.stop())
     signal.signal(signal.SIGINT, lambda *_: ad.stop())

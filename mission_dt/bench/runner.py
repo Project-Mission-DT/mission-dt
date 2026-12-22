@@ -11,7 +11,8 @@ the machine out of the paired differences.
 
 A run directory holds ``manifest.json`` (specification, machine, package
 versions, commit), ``trials.jsonl`` (one record per trial) and ``raw/``
-(large per-trial data). An interrupted run resumes: trials already
+(large per-trial data: ``<number>.json`` and the trial's text files,
+``<number>-<name>``). An interrupted run resumes: trials already
 recorded are skipped.
 """
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib
 import json
+import re
 import time
 import traceback
 from collections.abc import Callable, Mapping
@@ -46,6 +48,7 @@ from .spec import ExperimentSpec
 MANIFEST = "manifest.json"
 TRIALS = "trials.jsonl"
 RAW_DIR = "raw"
+FILE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 
 class TrialFunction(Protocol):
@@ -205,6 +208,11 @@ def _run_one(
             raw_path.write_text(
                 json.dumps(out.raw, default=str), encoding="utf-8"
             )
+        for name, text in out.files.items():
+            if not FILE_NAME.fullmatch(name):
+                raise ValueError(f"invalid trial file name: {name!r}")
+            file_path = run_dir / RAW_DIR / f"{number:05d}-{name}"
+            file_path.write_text(text, encoding="utf-8", newline="")
     except Exception as exc:  # recorded, the run goes on
         status = STATUS_FAILED
         tail = traceback.format_exception(exc)[-3:]

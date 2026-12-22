@@ -3,7 +3,9 @@
 A trial function returns a :class:`TrialOutput`; the runner turns it into
 a :class:`TrialRecord` and appends it, as one JSON line, to
 ``trials.jsonl`` in the run directory. Large per-trial data (raw samples)
-goes to ``raw/<trial number>.json`` and stays out of the statistics.
+goes to ``raw/<trial number>.json``, and text files of a trial (such as
+the link record ``links.csv``) to ``raw/<trial number>-<name>``; both stay
+out of the statistics.
 """
 
 from __future__ import annotations
@@ -28,13 +30,16 @@ class TrialOutput:
 
     ``metrics`` holds one finite number per declared metric. ``exclusion``
     names the pre-declared rule that excludes the trial (None: included).
-    ``raw`` holds large data saved beside the record.
+    ``raw`` holds large data saved beside the record. ``files`` maps file
+    names (letters, digits, ``.``, ``_`` and ``-``) to text saved beside
+    the record, such as the link record of package P1.
     """
 
     metrics: Mapping[str, float]
     raw: Mapping[str, Any] | None = None
     exclusion: str | None = None
     notes: Mapping[str, Any] = field(default_factory=dict)
+    files: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

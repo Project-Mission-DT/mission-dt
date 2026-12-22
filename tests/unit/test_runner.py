@@ -159,3 +159,32 @@ def test_new_run_id_format() -> None:
 
     when = dt.datetime(2026, 12, 20, 13, 5, 9, tzinfo=dt.UTC)
     assert runner.new_run_id(when) == "20261220T130509Z"
+
+
+def test_trial_files_are_written_beside_the_record(tmp_path: Path) -> None:
+    def with_file(
+        params: Mapping[str, Any], method: str, seed: int
+    ) -> TrialOutput:
+        return TrialOutput(
+            metrics={"value": 1.0},
+            files={"links.csv": f"seed,method\n{seed},{method}\n"},
+        )
+
+    run_dir = runner.run(make_spec(), tmp_path / "r", with_file, progress=None)
+    text = (run_dir / runner.RAW_DIR / "00001-links.csv").read_bytes()
+    assert text == b"seed,method\n9,a\n"  # no CRLF on any system
+    records = read_records(run_dir / runner.TRIALS)
+    assert all(r.status == "ok" for r in records)
+
+
+@pytest.mark.parametrize("name", ["../up.csv", "a/b.csv", ".hidden", ""])
+def test_trial_file_names_are_checked(tmp_path: Path, name: str) -> None:
+    def bad_file(
+        params: Mapping[str, Any], method: str, seed: int
+    ) -> TrialOutput:
+        return TrialOutput(metrics={"value": 1.0}, files={name: "x"})
+
+    run_dir = runner.run(make_spec(), tmp_path / "r", bad_file, progress=None)
+    records = read_records(run_dir / runner.TRIALS)
+    assert all(r.status == "failed" for r in records)
+    assert "invalid trial file name" in (records[0].error or "")

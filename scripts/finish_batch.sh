@@ -61,14 +61,16 @@ fi
 
 NAME="mission-dt-$(basename "$BATCH")"
 ZIP="$HOME/$NAME.zip"
+# batch.txt may be committed: it names the archive without the home folder
+# and is complete before it is packed, so the archive holds the same file.
+echo "archive: ~/$NAME.zip" | tee -a "$SUMMARY"
 rm -f "$ZIP"
 "$PY" -m zipfile -c "$ZIP" "$BATCH"
-# batch.txt may be committed: name the archive without the home folder.
-echo "archive: ~/$NAME.zip" | tee -a "$SUMMARY"
+# The copy is reported on the terminal only: its folder is a machine path.
 if [ -n "$COPY_TO" ]; then
     if cp "$ZIP" "$COPY_TO/"; then
-        echo "copied to $COPY_TO/$NAME.zip" | tee -a "$SUMMARY"
+        echo "copied to $COPY_TO/$NAME.zip"
     else
-        echo "warning: could not copy the archive to $COPY_TO" | tee -a "$SUMMARY"
+        echo "warning: could not copy the archive to $COPY_TO"
     fi
 fi

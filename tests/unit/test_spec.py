@@ -167,3 +167,19 @@ def test_metric_floor_defaults_to_zero_and_parses() -> None:
     assert parse_spec(data).metrics[0].floor == 0.0
     data["metrics"][0]["floor"] = 0.5
     assert parse_spec(data).metrics[0].floor == 0.5
+
+
+def test_link_configuration_is_checked_when_the_spec_is_read() -> None:
+    data = base_data()
+    data["parameters"]["link"] = {"up": {"loss": "bernoulli", "p": 0.1}}
+    assert parse_spec(data).parameters["link"]["up"]["p"] == 0.1
+    data["factors"]["link.up.p"] = [0.2, 1.5]
+    with pytest.raises(SpecError, match=r"link \(configuration .*probability"):
+        parse_spec(data)
+
+
+def test_faults_are_checked_when_the_spec_is_read() -> None:
+    data = base_data()
+    data["parameters"]["faults"] = [{"vehicle": 0, "kind": "lying"}]
+    with pytest.raises(SpecError, match="kind must be one of"):
+        parse_spec(data)

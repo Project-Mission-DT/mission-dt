@@ -106,7 +106,7 @@ convention = "pep257"
 # ----------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.11"
-files = ["mission_dt", "experiments/x0.py"]
+files = ["mission_dt", "experiments/x0.py", "experiments/link_check.py"]
 strict = true
 warn_unreachable = true
 pretty = true
@@ -114,6 +114,12 @@ pretty = true
 [[tool.mypy.overrides]]
 module = ["paho.*", "pymavlink.*", "matplotlib.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# The link check drives the core and the agents of Paper 1, which have no
+# type hints yet; its own code is checked.
+module = ["experiments.link_check"]
+disallow_untyped_calls = false
 
 [[tool.mypy.overrides]]
 # Code of Paper 1: checked again when a package changes it.
