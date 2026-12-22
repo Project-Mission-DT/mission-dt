@@ -197,7 +197,8 @@ fi
 
 # 7) Experiments, pinned to the same CPU
 log "running the specifications"
-taskset -c "$CORE" "$PY" -m mission_dt.bench run "${SPECS[@]}" --out "$OUT" $QUICK 2>&1 | tee -a "$LOG"
+# -u: each trial reaches session.log as it ends, not in large blocks
+taskset -c "$CORE" "$PY" -u -m mission_dt.bench run "${SPECS[@]}" --out "$OUT" $QUICK 2>&1 | tee -a "$LOG"
 RUN_STATUS=${PIPESTATUS[0]}
 log "runner exit status $RUN_STATUS"
 

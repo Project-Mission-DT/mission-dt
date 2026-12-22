@@ -1,5 +1,8 @@
 """The session scripts run a specification and close a batch.
 
+The trial fails when the output is buffered: session.log must show each
+trial as it ends.
+
 ``scripts/run_session.sh`` and ``scripts/finish_batch.sh`` drive the
 baseline sessions of ADR 0004. They need bash and taskset, so these tests
 run on Linux only.
@@ -29,9 +32,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 TRIAL_MODULE = """
+import sys
+
 from mission_dt.bench.records import TrialOutput
 
 def trial(params, method, seed):
+    if not sys.stdout.write_through:
+        raise RuntimeError("the runner's output is buffered")
     return TrialOutput(metrics={"value": float(params["n"] * seed)})
 """
 
@@ -70,6 +77,7 @@ def environment(tmp_path: Path, **extra: str) -> dict[str, str]:
             if p
         ),
     )
+    env.pop("PYTHONUNBUFFERED", None)  # the script itself must ask for it
     env.update(extra)
     return env
 
