@@ -17,7 +17,7 @@ of the paper.
 | Version | Code | DOI | State |
 | --- | --- | --- | --- |
 | Paper 1 (SBESC 2026) | [`v1.0.1-sbesc2026`](https://github.com/Project-Mission-DT/mission-dt/tree/v1.0.1-sbesc2026) | [10.5281/zenodo.25419447](https://doi.org/10.5281/zenodo.25419447) | Frozen |
-| Paper 2 (journal) | `main` | added at submission | In progress |
+| Paper 2 (journal) | `main` | added on acceptance | In progress |
 
 All versions: [10.5281/zenodo.25419446](https://doi.org/10.5281/zenodo.25419446). The original paper tag [`v1.0-sbesc2026`](https://github.com/Project-Mission-DT/mission-dt/tree/v1.0-sbesc2026) holds the same code with the earlier script names.
 
@@ -436,7 +436,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `experiments/` | `run_e1.py` (E1 and the publication-rate measurement), `run_e2.py` (E2), `run_e3.py` (E3), `run_e4.py` (E4), `run_e5.py` (E5), `run_e6.py` (E6), `aggregate.py`, `paper_figures.py`, `make_figures.py`, `demo_mission.py`, `staged_photo.py`, `panel.py`, `clear_retained.py` |
 | `viz/` | 3D mission view (Ursina) |
 | `configs/` | Mission configuration files; `sitl_boat.parm` (ArduRover SITL defaults of E6) |
-| `results/` | Raw data of every run (JSON), `summary.json` and `summary.md`, logs; see `results/README.md` |
+| `results/` | Raw data of the runs of Paper 1 (JSON), `summary.json` and `summary.md`, logs, and the first X0 batches; see `results/README.md`. Results of later papers are added when each paper is accepted (ADR 0007) |
 | `doc/figures/` | PNGs and values of Figs. 3, 5, and 6 |
 | `tests/` | Unit, property and integration tests (see [Tests](#tests)) |
 | `doc/adr/` | Architecture decision records |
@@ -445,7 +445,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `doc/link-emulation.md` | Emulated links and vehicle faults: configuration and per-message record |
 | `pyproject.toml` | Project metadata, dependencies and tool settings |
 | `constraints/` | Frozen package versions of the reference machine |
-| `scripts/` | Measurement sessions on the reference machine: `run_sessions.ps1` (Windows, a batch of sessions), `run_session.sh` and `finish_batch.sh` (WSL2) |
+| `scripts/` | Measurement sessions on the reference machine: `run_sessions.ps1` (Windows, a batch of sessions), `run_session.sh` and `finish_batch.sh` (WSL2); `hooks/pre-commit` refuses unpublished results |
 | `.github/workflows/ci.yml` | Continuous integration |
 | `mosquitto.conf` | Broker configuration of the paper runs |
 | `run_mission.sh` | Launcher (broker, mission, 3D view) |
