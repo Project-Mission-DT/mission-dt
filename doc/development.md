@@ -45,6 +45,16 @@ every public module, class and function, tests in the matching folder
 keeps the exceptions listed in `pyproject.toml` until a package changes
 it; that package then removes the exception for the file.
 
+The rule on unpublished results (ADR 0007) has its own commit hook. In a
+clone without a pre-commit hook, install it once:
+
+```bash
+cp scripts/hooks/pre-commit .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit     # Linux and macOS
+```
+
+A hook that already runs the unit tests makes the same check.
+
 ## Experiments
 
 An experiment is a TOML specification in `experiments/specs/` plus a
@@ -73,6 +83,22 @@ python -m mission_dt.bench run experiments/specs/x0-e1.toml \
 Each run directory holds `manifest.json` (specification, machine,
 package versions, git commit), `trials.jsonl` (one line per trial),
 `raw/` (large per-trial data), `report.md` and `report.json`.
+
+### Where results go
+
+Results of a paper that is not yet accepted are not published (ADR 0007).
+Git ignores every new file under `results/`; the public results are the
+ones that `.gitignore` lists. Store a finished batch in the private
+repository `mission-dt-results`, in the folder of its paper, for example
+`paper-2/sessions/<batch>/`, and keep unpublished numbers out of the
+README, decision records, commit messages and pull requests. The private
+batch is checked from this repository:
+
+```bash
+python -m mission_dt.bench check \
+    ../mission-dt-results/paper-2/sessions/<batch>/s01/X0-E1/<run id> \
+    --baseline results/sessions/20261220-2245
+```
 
 ### Link emulation
 
@@ -153,8 +179,8 @@ The batch goes to `results/sessions/<batch>/sNN/` in the WSL copy
 (`-Quick` runs short sessions into `results/scratch/sessions/`). Each
 session folder holds `session.json` and `session.log`; the batch folder
 holds `batch.txt` and `sessions-<experiment>.md` with the spread of every
-metric, and `~/mission-dt-<batch>.zip` packs it for review. One session
-can also run by hand inside WSL2:
+metric, and `~/mission-dt-<batch>.zip` packs it for review and for the
+private repository. One session can also run by hand inside WSL2:
 
 ```bash
 bash scripts/run_session.sh results/sessions/<batch>/s01 \
@@ -260,4 +286,5 @@ See `constraints/README.md` for how the file is made and changed.
 4. Open a pull request to `main`; merge it only with green CI and a
    passing X0 run.
 5. At the end of a milestone, tag the release and archive it on Zenodo
-   (ADR 0003).
+   (ADR 0003). The results of a paper join the release after its
+   acceptance (ADR 0007).

@@ -29,3 +29,25 @@ venv/
 coverage.xml
 htmlcov/
 results/scratch/
+
+# Results of papers not yet accepted stay out of this repository (ADR
+# 0007). Everything under results/ is ignored except the public results
+# listed here; add a line when the results of a paper are released.
+/results/*
+!/results/README.md
+!/results/e2_50hz_n50_extra/
+!/results/linux_original_code/
+!/results/logs/
+!/results/other_instance/
+!/results/rep[1-5]/
+!/results/rerun_client_nagle/
+!/results/single_run/
+!/results/summary.json
+!/results/summary.md
+!/results/windows_original_code/
+!/results/x0-pilot/
+!/results/sessions/
+/results/sessions/*
+!/results/sessions/20261220-1356/
+!/results/sessions/20261220-2245/
+!/results/sessions/hetzner-ccx23-20261221-0111/

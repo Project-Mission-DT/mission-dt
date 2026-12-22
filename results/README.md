@@ -9,6 +9,9 @@
 | `results/rerun_client_nagle/` | One run with the revised core and the broker setting, before `TCP_NODELAY` on the client sockets (actuation p99 near 43 ms). |
 | `results/linux_original_code/` | Five runs of E1 to E3 and of the publication-rate measurement with the original code (the code of the submitted paper, from `main` before this branch) on the Linux host of `results/rep*/`, with the default Mosquitto configuration (Nagle's algorithm enabled) and every process pinned to core 0. These runs reproduce the values of the submitted paper: median telemetry latency at N = 100 of 38.2 ms (submitted: 38.5 ms), E2 median of 118 to 119 ms (118 ms), E3 position RMSE of 0.89 to 0.91 m (0.88 to 0.92 m). Console log in `logs/reps.log`. |
 | `results/windows_original_code/` | One run of E1 to E3 and of the publication-rate measurement on Windows (Intel i7-9700) with the original core and the default Mosquitto configuration (Nagle's algorithm enabled), with its figures. `platform-b/` holds E1 and the publication-rate measurement of one run of the original core on a second machine. |
+| `results/x0-pilot/`, `results/sessions/` | X0: the experiments E1 to E4 on the current core. Two pilot runs and three batches of measurement sessions; `sessions/20261220-2245/` is the X0 baseline (ADR 0004 and ADR 0005). |
+
+Results of papers not yet accepted are not in this repository; they are added when each paper is accepted (ADR 0007).
 
 The JSON files of the runs behind the submitted paper and the macOS runs are not in this repository; `results/linux_original_code/` reproduces the Linux values of the submitted paper.
 
