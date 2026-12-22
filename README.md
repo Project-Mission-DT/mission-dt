@@ -1,4 +1,16 @@
+![Mission-DT: drones and boats, physical and virtual, linked in one mission](doc/images/mission-dt-banner.png)
+
 # Mission-DT
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Project-Mission-DT/mission-dt/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&labelColor=1C5C4F)](https://github.com/Project-Mission-DT/mission-dt/actions/workflows/ci.yml?query=branch%3Amain)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25419446.svg)](https://doi.org/10.5281/zenodo.25419446)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2E8B79?labelColor=1C5C4F)](LICENSE)
+
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-2E8B79?logo=python&logoColor=white&labelColor=1C5C4F)](pyproject.toml)
+[![MQTT: Mosquitto](https://img.shields.io/badge/MQTT-Mosquitto-2E8B79?logo=eclipsemosquitto&logoColor=white&labelColor=1C5C4F)](mosquitto.conf)
+[![MAVLink: ArduPilot](https://img.shields.io/badge/MAVLink-ArduPilot-2E8B79?labelColor=1C5C4F)](mission_dt/mavlink_adapter.py)
+[![AsyncAPI 3.0](https://img.shields.io/badge/AsyncAPI-3.0-2E8B79?labelColor=1C5C4F)](doc/asyncapi/mission-dt-mqtt.yaml)
+[![3D view: Ursina](https://img.shields.io/badge/3D_view-Ursina-2E8B79?labelColor=1C5C4F)](viz/mission_viz.py)
 
 **Mission-level Digital Twin for hybrid fleets of physical and virtual
 unmanned vehicles** (aerial and surface), built on MQTT with a Python core,
@@ -9,8 +21,6 @@ Twin for Hybrid Fleets of Physical and Virtual Unmanned Vehicles"* (SBESC
 2026). It holds the implementation, the experiment scripts, the raw data of
 every run, and the scripts that compute the values of the tables and figures
 of the paper.
-
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25419446.svg)](https://doi.org/10.5281/zenodo.25419446)
 
 **Versions.** Each paper has a frozen version with its own DOI; the `main` branch continues the project.
 
@@ -416,7 +426,7 @@ python -m pytest -m integration          # needs Mosquitto on 127.0.0.1:1883
 
 ## Development
 Phase 2 code follows PEP 8 and is checked by Ruff, mypy and pytest on
-every push and pull request (GitHub Actions). Experiments run through the
+every pull request and every push to `main` (GitHub Actions). Experiments run through the
 experiment base, one trial per seeded mission run:
 ```bash
 python -m mission_dt.bench run experiments/specs/x0-e1.toml --quick
@@ -438,6 +448,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `configs/` | Mission configuration files; `sitl_boat.parm` (ArduRover SITL defaults of E6) |
 | `results/` | Raw data of the runs of Paper 1 (JSON), `summary.json` and `summary.md`, logs, and the first X0 batches; see `results/README.md`. Results of later papers are added when each paper is accepted (ADR 0007) |
 | `doc/figures/` | PNGs and values of Figs. 3, 5, and 6 |
+| `doc/images/` | Banner of this README and link preview of the repository |
 | `tests/` | Unit, property and integration tests (see [Tests](#tests)) |
 | `doc/adr/` | Architecture decision records |
 | `doc/asyncapi/` | AsyncAPI description of the MQTT contract |
