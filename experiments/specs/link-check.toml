@@ -1,0 +1,132 @@
+# Link check (package P1): the emulated links do what their record says.
+
+[experiment]
+id = "LINK-CHECK"
+title = "Emulated links match their record and their configuration"
+question = "Do the emulated links deliver, lose and delay messages exactly as their per-message record says, with delays on time?"
+trial = "experiments.link_check:link_check"
+
+[parameters]
+duration_s = 30.0
+n_agents = 6
+
+# Every profile and fault of ADR 0006 at least once; windows fall inside
+# the first 6 s, so the quick run meets them too (doc/link-emulation.md).
+[parameters.link.up]
+loss = "bernoulli"
+p = 0.1
+delay_ms = 40.0
+jitter_ms = 20.0
+outages = [{ start_s = 2.0, end_s = 3.0 }]
+
+[parameters.link.down]
+loss = "gilbert_elliott"
+p_gb = 0.05
+p_bg = 0.4
+delay_ms = 20.0
+
+[[parameters.link.partitions]]
+vehicles = [0, 1]
+start_s = 3.5
+end_s = 4.5
+
+[[parameters.faults]]
+vehicle = 2
+kind = "late"
+start_s = 1.0
+age_ms = 300.0
+
+[[parameters.faults]]
+vehicle = 3
+kind = "frozen"
+start_s = 2.5
+
+[[parameters.faults]]
+vehicle = 4
+kind = "silent"
+start_s = 4.0
+
+[factors]
+"link.up.p" = [0.05, 0.2]
+
+[methods]
+names = ["core"]
+
+[seeds]
+evaluation = [1, 2, 3]
+calibration = []
+
+[execution]
+pause_s = 2.0
+
+[analysis]
+rules = [
+    "Unit of analysis: one trial (one run with one seed).",
+    "record_mismatch counts the messages whose arrival differs from the link record (telemetry seen by a listener against the delivered up rows; commands applied by each agent against the delivered down rows); it must be zero.",
+    "lateness is the time a delayed message was handed over minus its planned delay, from the record; its median must stay within 5 ms.",
+    "The loss and delay draws come from the trial seed, the vehicle and the direction (ADR 0006), so a seed gives the same fates on every machine.",
+]
+
+[[metrics]]
+name = "record_mismatch"
+unit = "messages"
+limit = 0.0
+description = "Messages whose arrival differs from the link record"
+
+[[metrics]]
+name = "link_errors"
+unit = "messages"
+limit = 0.0
+description = "Messages a trace could not cover and failed hand-overs"
+
+[[metrics]]
+name = "overruns"
+unit = "frames"
+limit = 0.0
+
+[[metrics]]
+name = "up_loss_obs"
+better = "none"
+description = "Fraction of telemetry lost (loss, outages, partitions, silence)"
+
+[[metrics]]
+name = "down_loss_obs"
+better = "none"
+description = "Fraction of commands lost"
+
+[[metrics]]
+name = "up_lat_p50_ms"
+unit = "ms"
+better = "none"
+
+[[metrics]]
+name = "up_lat_p99_ms"
+unit = "ms"
+better = "none"
+
+[[metrics]]
+name = "down_lat_p50_ms"
+unit = "ms"
+better = "none"
+
+[[metrics]]
+name = "down_lat_p99_ms"
+unit = "ms"
+better = "none"
+
+[[metrics]]
+name = "lateness_p50_ms"
+unit = "ms"
+limit = 5.0
+description = "Median hand-over time minus planned delay"
+
+[[metrics]]
+name = "lateness_p99_ms"
+unit = "ms"
+description = "99th percentile of hand-over time minus planned delay"
+
+[quick]
+parameters = { duration_s = 6.0, n_agents = 6 }
+factors = { "link.up.p" = [0.2] }
+seeds = { evaluation = [1] }
+execution = { pause_s = 0.5 }

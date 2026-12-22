@@ -74,6 +74,15 @@ Each run directory holds `manifest.json` (specification, machine,
 package versions, git commit), `trials.jsonl` (one line per trial),
 `raw/` (large per-trial data), `report.md` and `report.json`.
 
+### Link emulation
+
+Experiments can give each vehicle an emulated link with delay, loss,
+bursts, outages, partitions or a measured trace, and faulty vehicles
+(late, frozen, silent), declared in the specification (ADR 0006). Every
+trial with links writes a per-message record, `raw/<number>-links.csv`.
+`doc/link-emulation.md` describes the configuration and the record;
+`experiments/specs/link-check.toml` checks the links end to end.
+
 ### X0 after every package
 
 X0 runs the Paper 1 experiments E1 to E4 on the current core

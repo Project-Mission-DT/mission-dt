@@ -7,6 +7,11 @@ consume u_k^t from missiondt/agents/<id>/actuation.
 Each agent steps its kinematic model at SENSOR_HZ (50 Hz) and publishes
 one of every PUBLISH_EVERY samples (8.33 Hz), or every sample (50 Hz) with
 publish_every=1 (decimate=False).
+
+With a link (mission_dt.link.VehicleLink, ADR 0006) the agent's telemetry
+and the commands it receives pass through the emulated link of the
+vehicle, and its faults (late, frozen, silent) apply; without one the
+agent runs exactly as in Paper 1.
 """
 
 import json
@@ -52,7 +57,8 @@ class VirtualAgent(threading.Thread):
     decimate=True publishes one of every PUBLISH_EVERY samples (8.33 Hz)
     and decimate=False every 50 Hz sample; publish_every (6 or 1)
     overrides decimate. seed makes the start position, heading, sensor
-    noise and simulated loss reproducible (None: unseeded).
+    noise and simulated loss reproducible (None: unseeded). link is the
+    vehicle's emulated link (mission_dt.link.VehicleLink; None: none).
     """
 
     def __init__(
@@ -66,6 +72,7 @@ class VirtualAgent(threading.Thread):
         loss=0.0,
         publish_every=None,
         seed=None,
+        link=None,
     ):
         super().__init__(daemon=True)
         if publish_every is None:
@@ -73,6 +80,7 @@ class VirtualAgent(threading.Thread):
         self._init_state(
             agent_id, domain, publish_every, duration_s, jitter, loss, seed
         )
+        self.link = link
 
         self.cli = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
@@ -134,12 +142,29 @@ class VirtualAgent(threading.Thread):
         self.act_latencies = []  # DT actuation publish -> agent apply (s)
         # neighbor telemetry pub -> corrective actuation here (s)
         self.swarm_latencies = []
+        # emulated link of the vehicle (ADR 0006); None: Paper 1 behaviour
+        self.link = None
+        self.act_seqs = []  # seq of every command applied, in order
+        self._frozen_body = None  # state held by a frozen fault
+        self._down_count = 0  # commands received (index without seq)
+        self._pub_lock = threading.Lock()
 
     # actuation u_k^t from the Mission-DT (two-way channel: DT -> twin)
     def _on_act(self, cli, ud, msg):
         a = json.loads(msg.payload)
-        now = time.time()
+        if self.link is None:
+            self._apply_act(a, time.time())
+            return
+        self._down_count += 1
+        seq = a.get("seq")
+        index = seq if isinstance(seq, int) and seq >= 1 else self._down_count
+        self.link.receive_down(
+            index, lambda a=a: self._apply_act(a, time.time())
+        )
+
+    def _apply_act(self, a, now):
         self.act_latencies.append(now - a["t_pub"])
+        self.act_seqs.append(a.get("seq"))
         if a.get("avoid") and a.get("trig_t"):
             self.swarm_latencies.append(now - a["trig_t"])
         self.tau, self.alpha = a["tau"], a["alpha"]
@@ -189,6 +214,34 @@ class VirtualAgent(threading.Thread):
             "ib": 1.2 + 6.0 * self.tau + n(0.05),
         }
 
+    # telemetry under a link: a frozen fault repeats the state the vehicle
+    # had when it began, with new seq and t_pub; _telemetry() always runs,
+    # so the noise draws stay those of the same agent without faults
+    def _link_telemetry(self):
+        body = self._telemetry()
+        if self.link.frozen():
+            if self._frozen_body is None:
+                self._frozen_body = body
+            else:
+                body = dict(
+                    self._frozen_body, t_pub=body["t_pub"], seq=body["seq"]
+                )
+        else:
+            self._frozen_body = None
+        return body
+
+    def _publish_telemetry(self, p):
+        with self._pub_lock:
+            self.cli.publish(
+                f"missiondt/agents/{self.aid}/telemetry", p, qos=0
+            )
+            self.bytes_out += len(p)
+            self.msgs_out += 1
+            now_pub = time.time()
+            if self.t_first_pub is None:
+                self.t_first_pub = now_pub
+            self.t_last_pub = now_pub
+
     def run(self):
         period = 1.0 / SENSOR_HZ
         decim = self.publish_every
@@ -201,6 +254,11 @@ class VirtualAgent(threading.Thread):
                 self.seq += 1
                 if self.loss > 0.0 and self.rng.random() < self.loss:
                     self.lost_msgs += 1  # dropped by the "network"
+                elif self.link is not None:
+                    p = json.dumps(self._link_telemetry())
+                    self.link.send_up(
+                        self.seq, lambda p=p: self._publish_telemetry(p)
+                    )
                 else:
                     p = json.dumps(self._telemetry())
                     self.cli.publish(
@@ -219,6 +277,9 @@ class VirtualAgent(threading.Thread):
                 time.sleep(s)
             else:
                 t_next = time.monotonic()
+        # hand over the messages still on their way through the link
+        if self.link is not None:
+            self.link.close()
         # deregister: clear our retained registration so no ghost remains
         self.cli.publish(
             f"missiondt/agents/{self.aid}/register",
