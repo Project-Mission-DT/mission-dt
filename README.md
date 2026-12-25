@@ -132,7 +132,9 @@ a file and shows its objectives and weights:
 python -m mission_dt.mission configs/missions/river-survey.toml
 ```
 [`doc/mission-declaration.md`](doc/mission-declaration.md) describes the
-format.
+format. A mission can also be recorded in one file, with the true state of
+its simulated vehicles, and judged afterwards:
+[`doc/mission-record.md`](doc/mission-record.md).
 
 `experiments/staged_photo.py` places every agent at a fixed pose (goal equal
 to the current position), so the safety-sphere states (white, orange, red)
@@ -452,7 +454,8 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `mission_dt/` | `model.py` ($`\Gamma`$ and its functions), `core.py` (MQTT I/O and frame loop), `agents.py` (virtual agents), `mavlink_adapter.py` (MAVLink-to-MQTT adapter of a physical agent), `core_orig.py` (core of the submitted version) |
 | `mission_dt/bench/` | Experiment base: specifications, runner, trial-level statistics, reports, machine description, channel models |
 | `mission_dt/link.py` | Link emulator and vehicle faults |
-| `mission_dt/mission/` | Mission declaration: objectives, priorities, weights and the check before the mission |
+| `mission_dt/mission/` | Mission declaration: objectives, priorities, weights, the check before the mission and the judge that knows the true state |
+| `mission_dt/record/` | Record of a mission (MCAP): writing, reading, and links applied afterwards |
 | `experiments/specs/` | Experiment specifications (TOML); `x0.py` holds the X0 trial functions and `link_check.py` the check of the emulated links |
 | `experiments/` | `run_e1.py` (E1 and the publication-rate measurement), `run_e2.py` (E2), `run_e3.py` (E3), `run_e4.py` (E4), `run_e5.py` (E5), `run_e6.py` (E6), `aggregate.py`, `paper_figures.py`, `make_figures.py`, `demo_mission.py`, `staged_photo.py`, `panel.py`, `clear_retained.py` |
 | `viz/` | 3D mission view (Ursina) |
@@ -466,6 +469,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `doc/development.md` | Development guide |
 | `doc/link-emulation.md` | Emulated links and vehicle faults: configuration and per-message record |
 | `doc/mission-declaration.md` | Mission declaration: every field, the types of objective and the check before the mission |
+| `doc/mission-record.md` | Record of a mission, links over a record and true verdicts |
 | `pyproject.toml` | Project metadata, dependencies and tool settings |
 | `constraints/` | Frozen package versions of the reference machine |
 | `scripts/` | Measurement sessions on the reference machine: `run_sessions.ps1` (Windows, a batch of sessions), `run_session.sh` and `finish_batch.sh` (WSL2); `hooks/pre-commit` refuses unpublished results |

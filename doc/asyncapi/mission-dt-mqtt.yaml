@@ -1,15 +1,16 @@
 asyncapi: 3.0.0
 info:
   title: Mission-DT MQTT contract
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Messages between the vehicles (virtual agents, or physical vehicles
     through the MAVLink-to-MQTT adapter) and the Mission-DT core.
     Version 1.0.0 was the contract of Paper 1 (tag v1.0-sbesc2026).
     Version 1.1.0 (package P1, ADR 0006) adds a per-vehicle sequence
-    number to the actuation messages. Topic, QoS and payload changes are
-    recorded here and in a decision record (doc/adr) in the package that
-    makes them.
+    number to the actuation messages. Version 1.2.0 (package P4, ADR
+    0009) adds the time of the measurement to the telemetry. Topic, QoS
+    and payload changes are recorded here and in a decision record
+    (doc/adr) in the package that makes them.
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
@@ -111,11 +112,17 @@ components:
       payload:
         type: object
         additionalProperties: false
-        required: [t_pub, seq, gps, att, vel, imu, mag, baro, vb, ib]
+        required: [t_pub, t_meas, seq, gps, att, vel, imu, mag, baro, vb, ib]
         properties:
           t_pub:
             type: number
             description: Publication time, Unix seconds.
+          t_meas:
+            type: number
+            description: |
+              Time at which the sensors measured the position, Unix
+              seconds. The age of the data counts from it, not from
+              t_pub: a sample sent again keeps its t_meas (ADR 0009).
           seq:
             type: integer
             minimum: 0

@@ -106,10 +106,17 @@ python -m mission_dt.bench check \
 
 Experiments can give each vehicle an emulated link with delay, loss,
 bursts, outages, partitions or a measured trace, and faulty vehicles
-(late, frozen, silent), declared in the specification (ADR 0006). Every
+(late, frozen, stuck, silent), declared in the specification (ADR 0006). Every
 trial with links writes a per-message record, `raw/<number>-links.csv`.
 `doc/link-emulation.md` describes the configuration and the record;
 `experiments/specs/link-check.toml` checks the links end to end.
+
+### Record of a mission
+
+A mission can keep its messages and the true state of its vehicles in one
+MCAP file (ADR 0009). Losses and faults can be applied to the file
+afterwards, and `python -m mission_dt.record <file> --judge` says which
+objectives were really met. `doc/mission-record.md` describes it.
 
 ### X0 after every package
 

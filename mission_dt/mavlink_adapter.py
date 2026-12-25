@@ -25,9 +25,17 @@ autopilot stay active and override the mission twin.
 
 With a link (mission_dt.link.VehicleLink, ADR 0006) the telemetry and the
 commands pass through the emulated link of the vehicle, and its faults
-(late, frozen, silent) apply; without one the adapter runs as in Paper 1.
+(late, frozen, stuck, silent) apply; without one the adapter runs as in
+Paper 1.
 Experiments build the link in Python; the command line has no link
 option yet (it comes with the SITL experiment X5).
+
+With a recorder (mission_dt.record.MissionRecorder, ADR 0009) the adapter
+also asks for SIM_STATE, which only a simulated autopilot sends, and keeps
+it as the true state of the vehicle. It is never sent to the twin.
+
+Measurement time: the autopilot stamps a position with the time since its
+start. BootClock turns it into Unix time.
 
 Usage (one process per vehicle):
     python -m mission_dt.mavlink_adapter --id boat1 --mavlink tcp:127.0.0.1:5760 \
@@ -48,6 +56,8 @@ import time
 import paho.mqtt.client as mqtt
 from pymavlink import mavutil
 
+from .record.format import TrueState
+
 SENSOR_HZ = 50.0
 DECIM = 6  # 50 Hz / 6 = 8.33 Hz, as the virtual agents
 T_F = 0.125  # commands older than one frame are discarded
@@ -57,6 +67,28 @@ ATT_MASK = (
     0b10000000  # ignore attitude quaternion, use body yaw rate and thrust
 )
 ATT_MASK |= 0b00000011  # ignore body roll and pitch rates
+
+
+class BootClock:
+    """Turns the time since the autopilot started into Unix time.
+
+    The offset is the smallest difference seen between the arrival of a
+    message and its stamp, so the result is late by at most the shortest
+    delay between autopilot and adapter. A stamp that goes back means that
+    the autopilot restarted, and the offset starts again.
+    """
+
+    def __init__(self):
+        self.offset = None
+        self.last = -math.inf
+
+    def unix(self, boot_ms, t_rx):
+        boot = boot_ms / 1e3
+        if self.offset is None or boot < self.last:
+            self.offset = t_rx - boot
+        self.offset = min(self.offset, t_rx - boot)
+        self.last = boot
+        return boot + self.offset
 
 
 class MavlinkAdapter:
@@ -70,12 +102,16 @@ class MavlinkAdapter:
         decimate=True,
         link=None,
         max_cmd_age_s=T_F,
+        recorder=None,
     ):
         self.aid, self.domain = agent_id, domain
         self.link = link  # emulated link (ADR 0006); None: Paper 1 behaviour
         self.max_cmd_age_s = max_cmd_age_s
         self.act_seqs = []  # seq of every command passed to the autopilot
-        self._frozen = None  # reported state held by a frozen fault
+        self.recorder = recorder  # record of the mission (ADR 0009)
+        self.clock = BootClock()
+        self.home_alt = None  # altitude above sea level of relative_alt = 0
+        self.truth_rejected = 0  # SIM_STATE without the exact position
         self._down_count = 0  # commands received (index without seq)
         self._pub_lock = threading.Lock()
         self.publish_every = DECIM if decimate else 1
@@ -160,6 +196,8 @@ class MavlinkAdapter:
         self._interval(MAV.MAVLINK_MSG_ID_GLOBAL_POSITION_INT, SENSOR_HZ)
         self._interval(MAV.MAVLINK_MSG_ID_ATTITUDE, SENSOR_HZ)
         self._interval(MAV.MAVLINK_MSG_ID_SYS_STATUS, 2)
+        if self.recorder is not None:
+            self._interval(MAV.MAVLINK_MSG_ID_SIM_STATE, SENSOR_HZ)
         while time.time() < t_end:
             with self._tx:
                 self.mav.set_mode("GUIDED")
@@ -237,6 +275,7 @@ class MavlinkAdapter:
         self.seq += 1
         body = {
             "t_pub": time.time(),
+            "t_meas": self.clock.unix(gpi.time_boot_ms, t_rx),
             "seq": self.seq,
             "gps": [lat, lon, gpi.relative_alt / 1000.0],
             "att": [self.att[0], self.att[1], yaw]
@@ -246,6 +285,8 @@ class MavlinkAdapter:
             "vb": self.vb,
             "t_boot_ms": gpi.time_boot_ms,
         }
+        if self.recorder is not None:
+            self.recorder.telemetry(self.aid, body)
         if self.link is None:
             p = json.dumps(body)
             self.cli.publish(
@@ -255,19 +296,11 @@ class MavlinkAdapter:
             self.msgs_out += 1
             self.bytes_out += len(p)
         else:
-            # a frozen fault repeats the state reported when it began
-            if self.link.frozen():
-                if self._frozen is None:
-                    self._frozen = body
-                else:
-                    body = dict(
-                        self._frozen, t_pub=body["t_pub"], seq=body["seq"]
-                    )
-            else:
-                self._frozen = None
-            p = json.dumps(body)
+            p = json.dumps(self.link.reported(body))
             self.link.send_up(
-                self.seq, lambda p=p, t_rx=t_rx: self._publish_payload(p, t_rx)
+                self.seq,
+                lambda p=p, t_rx=t_rx: self._publish_payload(p, t_rx),
+                body["t_pub"],
             )
         self.track.append((time.time(), lat, lon, math.hypot(vn, ve), yaw))
 
@@ -279,6 +312,33 @@ class MavlinkAdapter:
             self.sample_age.append(time.time() - t_rx)
             self.msgs_out += 1
             self.bytes_out += len(p)
+
+    def _record_truth(self, m, t_rx):
+        """Keep one SIM_STATE as the true state of the vehicle.
+
+        The message has no time of its own, so its arrival stands for it.
+        Its integer position is exact to 1 cm; the older fields in floating
+        point are not, so a message without the integers is rejected.
+        """
+        if self.home_alt is None:
+            return
+        if not (m.lat_int or m.lon_int):
+            self.truth_rejected += 1
+            return
+        self.recorder.truth(
+            self.aid,
+            TrueState(
+                t=t_rx,
+                lat=m.lat_int / 1e7,
+                lon=m.lon_int / 1e7,
+                alt=m.alt - self.home_alt,
+                yaw=m.yaw,
+                v_east=m.ve,
+                v_north=m.vn,
+                v_up=-m.vd,
+                signals={},
+            ),
+        )
 
     def run(self):
         while not self._stop.is_set():
@@ -293,8 +353,12 @@ class MavlinkAdapter:
             elif t == "GLOBAL_POSITION_INT":
                 t_rx = time.time()
                 self.n_pos += 1
+                if self.recorder is not None:
+                    self.home_alt = (m.alt - m.relative_alt) / 1e3
                 if self.n_pos % self.publish_every == 0:
                     self._publish(m, t_rx)
+            elif t == "SIM_STATE" and self.recorder is not None:
+                self._record_truth(m, time.time())
 
     def stop(self):
         self._stop.set()
@@ -327,6 +391,7 @@ class MavlinkAdapter:
             "bytes_out": self.bytes_out,
             "cmd_sent": self.cmd_sent,
             "cmd_discarded": self.cmd_discarded,
+            "truth_rejected": self.truth_rejected,
             "max_cmd_age_ms": self.max_cmd_age_s * 1e3,
             "raw_sample_age_ms": [x * 1e3 for x in self.sample_age],
             "raw_act_lat_ms": [x * 1e3 for x in self.act_latencies],

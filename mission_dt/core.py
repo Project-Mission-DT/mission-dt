@@ -68,6 +68,7 @@ class MissionDT:
         swarm=False,
         sep_m=12.0,
         on_frame=None,
+        recorder=None,
     ):
         self.P = md.Params(T_f=frame_ms / 1000.0, d_s=sep_m, separation=swarm)
         self.frame_s = self.P.T_f
@@ -80,6 +81,8 @@ class MissionDT:
         self._pending = defaultdict(list)
         # per-vehicle sequence number of the actuation messages (ADR 0006)
         self._act_seq = defaultdict(int)
+        # record of the commands (mission_dt.record, ADR 0009); None: none
+        self.recorder = recorder
         # metrics (same names as the original core)
         self.msg_latencies, self.frame_compute = [], []
         self.frame_overruns = self.frames = 0
@@ -148,6 +151,7 @@ class MissionDT:
                 n = len(I.get(k, ()))
                 if n > 1:
                     self.dup_updates += n - 1
+            sent = []
             for k, a in A.items():
                 self._act_seq[k] += 1
                 a = dict(a, t_pub=time.time(), seq=self._act_seq[k])
@@ -158,9 +162,13 @@ class MissionDT:
                 self.cli.publish(
                     f"missiondt/agents/{k}/actuation", json.dumps(a), qos=0
                 )
+                if self.recorder is not None:
+                    sent.append((k, a))
             # frame time: from z^t collection to the publication of the
             # last actuation; instrumentation hooks run after the measurement
             work = time.monotonic() - t0
+            for k, a in sent:
+                self.recorder.command(k, a)
             if self.on_frame:
                 self.on_frame(M)
             if self.viz_hook:

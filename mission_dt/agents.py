@@ -10,8 +10,10 @@ publish_every=1 (decimate=False).
 
 With a link (mission_dt.link.VehicleLink, ADR 0006) the agent's telemetry
 and the commands it receives pass through the emulated link of the
-vehicle, and its faults (late, frozen, silent) apply; without one the
-agent runs exactly as in Paper 1.
+vehicle, and its faults (late, frozen, stuck, silent) apply; without one
+the agent runs exactly as in Paper 1. With a recorder
+(mission_dt.record.MissionRecorder, ADR 0009) it hands over its true state
+at every step and its telemetry before any fault or loss.
 """
 
 import json
@@ -23,7 +25,10 @@ import time
 
 import paho.mqtt.client as mqtt
 
+from .record.format import TrueState
+
 SENSOR_HZ = 50.0  # native IMU/estimator sampling rate
+CLIMB_MPS = 2.0  # vertical speed of a full climb command
 PUBLISH_EVERY = 6  # publish one of every six samples: 50 Hz / 6 = 8.33 Hz
 # Boolean field of the result files that records the publication rate
 # (true: 8.33 Hz, false: 50 Hz).
@@ -59,6 +64,8 @@ class VirtualAgent(threading.Thread):
     overrides decimate. seed makes the start position, heading, sensor
     noise and simulated loss reproducible (None: unseeded). link is the
     vehicle's emulated link (mission_dt.link.VehicleLink; None: none).
+    recorder keeps the true state and the telemetry of the mission
+    (mission_dt.record.MissionRecorder; None: nothing is kept).
     """
 
     def __init__(
@@ -73,6 +80,7 @@ class VirtualAgent(threading.Thread):
         publish_every=None,
         seed=None,
         link=None,
+        recorder=None,
     ):
         super().__init__(daemon=True)
         if publish_every is None:
@@ -81,6 +89,7 @@ class VirtualAgent(threading.Thread):
             agent_id, domain, publish_every, duration_s, jitter, loss, seed
         )
         self.link = link
+        self.recorder = recorder
 
         self.cli = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
@@ -144,8 +153,8 @@ class VirtualAgent(threading.Thread):
         self.swarm_latencies = []
         # emulated link of the vehicle (ADR 0006); None: Paper 1 behaviour
         self.link = None
+        self.recorder = None  # record of the mission (ADR 0009)
         self.act_seqs = []  # seq of every command applied, in order
-        self._frozen_body = None  # state held by a frozen fault
         self._down_count = 0  # commands received (index without seq)
         self._pub_lock = threading.Lock()
 
@@ -185,13 +194,31 @@ class VirtualAgent(threading.Thread):
             / (111_320.0 * math.cos(math.radians(self.lat)))
         )
         if self.domain == "aerial":
-            self.alt = max(0.0, self.alt + self.climb * 2.0 * dt)
+            self.alt = max(0.0, self.alt + self.climb * CLIMB_MPS * dt)
         self.vb -= 0.00005 * (1 + self.tau) * dt * 60
 
-    def _telemetry(self):
+    # true state at time t, for the record of the mission
+    def true_state(self, t):
+        aerial = self.domain == "aerial"
+        return TrueState(
+            t=t,
+            lat=self.lat,
+            lon=self.lon,
+            alt=self.alt,
+            yaw=self.yaw,
+            v_east=self.speed * math.sin(self.yaw),
+            v_north=self.speed * math.cos(self.yaw),
+            v_up=self.climb * CLIMB_MPS if aerial else 0.0,
+            signals={"battery": self.vb},
+        )
+
+    # t_meas: time of the state that the sensors read (now by default)
+    def _telemetry(self, t_meas=None):
         n = (lambda s: self.rng.gauss(0, s)) if self.jitter else (lambda s: 0)
+        t_pub = time.time()
         return {
-            "t_pub": time.time(),
+            "t_pub": t_pub,
+            "t_meas": t_pub if t_meas is None else t_meas,
             "seq": self.seq,
             "gps": [self.lat + n(1e-6), self.lon + n(1e-6), self.alt + n(0.1)],
             "att": [n(0.01), n(0.01), self.yaw + n(0.005)],
@@ -214,22 +241,6 @@ class VirtualAgent(threading.Thread):
             "ib": 1.2 + 6.0 * self.tau + n(0.05),
         }
 
-    # telemetry under a link: a frozen fault repeats the state the vehicle
-    # had when it began, with new seq and t_pub; _telemetry() always runs,
-    # so the noise draws stay those of the same agent without faults
-    def _link_telemetry(self):
-        body = self._telemetry()
-        if self.link.frozen():
-            if self._frozen_body is None:
-                self._frozen_body = body
-            else:
-                body = dict(
-                    self._frozen_body, t_pub=body["t_pub"], seq=body["seq"]
-                )
-        else:
-            self._frozen_body = None
-        return body
-
     def _publish_telemetry(self, p):
         with self._pub_lock:
             self.cli.publish(
@@ -249,18 +260,31 @@ class VirtualAgent(threading.Thread):
         t_end = t_next + self.duration
         while time.monotonic() < t_end:
             self._step(period)
-            self.truth_log.append((time.time(), self.lat, self.lon, self.yaw))
+            t_state = time.time()
+            self.truth_log.append((t_state, self.lat, self.lon, self.yaw))
+            if self.recorder is not None:
+                self.recorder.truth(self.aid, self.true_state(t_state))
             if tick % decim == 0:
                 self.seq += 1
                 if self.loss > 0.0 and self.rng.random() < self.loss:
                     self.lost_msgs += 1  # dropped by the "network"
                 elif self.link is not None:
-                    p = json.dumps(self._link_telemetry())
+                    # the noise is drawn before the faults apply, so it
+                    # stays that of the same agent without them
+                    body = self._telemetry(t_state)
+                    if self.recorder is not None:
+                        self.recorder.telemetry(self.aid, body)
+                    p = json.dumps(self.link.reported(body))
                     self.link.send_up(
-                        self.seq, lambda p=p: self._publish_telemetry(p)
+                        self.seq,
+                        lambda p=p: self._publish_telemetry(p),
+                        body["t_pub"],
                     )
                 else:
-                    p = json.dumps(self._telemetry())
+                    body = self._telemetry(t_state)
+                    if self.recorder is not None:
+                        self.recorder.telemetry(self.aid, body)
+                    p = json.dumps(body)
                     self.cli.publish(
                         f"missiondt/agents/{self.aid}/telemetry", p, qos=0
                     )
