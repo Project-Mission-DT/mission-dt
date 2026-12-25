@@ -1,0 +1,160 @@
+# Example of a mission declaration: 2 boats and 2 quadcopters.
+# doc/mission-declaration.md describes every field. The limits are
+# illustrative; replace them by those of the real vehicles.
+schema = 1
+
+[mission]
+id = "river-survey"
+description = "Two boats survey a stretch of river, escorted from the air"
+duration_s = 300
+origin_deg = [-30.0577, -51.1729]
+telemetry_period_s = 0.12
+
+[vehicle_classes.boat]
+domain = "surface"
+position_error_m = 3.0
+speed_mps = 2.5
+drift_mps = 1.0
+
+[vehicle_classes.boat.signals.battery]
+error = 0.1
+rate_per_s = 0.05
+
+[vehicle_classes.quadcopter]
+domain = "aerial"
+position_error_m = 3.0
+speed_mps = 12.0
+drift_mps = 5.0
+altitude_error_m = 3.0
+vertical_rate_mps = 2.0
+
+[vehicle_classes.quadcopter.signals.battery]
+error = 0.1
+rate_per_s = 0.05
+
+[[vehicles]]
+id = "boat1"
+class = "boat"
+
+[[vehicles]]
+id = "boat2"
+class = "boat"
+
+[[vehicles]]
+id = "quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "quad2"
+class = "quadcopter"
+
+[groups.survey]
+vehicles = ["boat1", "boat2", "quad1", "quad2"]
+leader = "boat1"
+
+# Vertices in metres east and north of the origin, in order.
+[regions.river]
+vertices_m = [
+    [-200, -60], [0, -100], [200, -60], [200, 60], [0, 20], [-200, 60],
+]
+
+[regions.airspace]
+vertices_m = [[-250, -200], [250, -200], [250, 200], [-250, 200]]
+
+[regions.base]
+vertices_m = [[-240, -40], [-160, -40], [-160, 40], [-240, 40]]
+
+# A region may also be a corridor around a path.
+[regions.route]
+path_m = [[-200, 0], [-100, -20], [0, -40], [100, -20], [165, -5]]
+width_m = 40
+
+[regions.halfway]
+vertices_m = [[-20, -60], [20, -60], [20, -20], [-20, -20]]
+
+[regions.last_waypoint]
+vertices_m = [[140, -30], [190, -30], [190, 20], [140, 20]]
+
+# Level 1 comes first. The ranking goes from the most to the least
+# important, and importance says how much more each one matters than the
+# next: equal, slightly (default), clearly or much.
+[[levels]]
+name = "safety"
+ranking = ["keep-apart", "boats-in-river", "quads-in-airspace"]
+importance = ["slightly", "equal"]
+
+[[levels]]
+name = "return"
+ranking = ["low-battery"]
+
+[[levels]]
+name = "survey"
+ranking = [
+    "reach-last-waypoint", "follow-route", "escort", "camera-altitude",
+]
+importance = ["much", "slightly", "slightly"]
+
+[objectives.keep-apart]
+type = "keep_apart"
+scope = "mission"
+distance_m = 20
+
+[objectives.boats-in-river]
+type = "stay_inside"
+scope = "mission"
+domain = "surface"
+region = "river"
+
+[objectives.quads-in-airspace]
+type = "stay_inside"
+scope = "mission"
+domain = "aerial"
+region = "airspace"
+
+[objectives.low-battery]
+type = "respond"
+scope = "mission"
+quantity = "battery"
+below = 14.0
+region = "base"
+within_s = 120
+description = "With a low battery, go to the base or, past halfway, go on"
+
+# Without a rule that applies, the vehicle returns to the base, above.
+[[objectives.low-battery.rules]]
+after = "halfway"
+region = "last_waypoint"
+within_s = 150
+
+[objectives.reach-last-waypoint]
+type = "reach"
+scope = "vehicle"
+vehicle = "boat1"
+region = "last_waypoint"
+not_before_s = 60
+deadline_s = 240
+
+[objectives.follow-route]
+type = "stay_inside"
+scope = "mission"
+domain = "surface"
+region = "route"
+tolerance_s = 30
+description = "Leave the route only for a short maneuver, and come back"
+
+[objectives.escort]
+type = "formation"
+scope = "group"
+group = "survey"
+pairs = "leader"
+min_distance_m = 20
+max_distance_m = 90
+maneuvers_s = [[100, 130]]
+
+[objectives.camera-altitude]
+type = "keep_between"
+scope = "mission"
+domain = "aerial"
+quantity = "altitude"
+min = 15
+max = 45

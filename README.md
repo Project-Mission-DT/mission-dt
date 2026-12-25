@@ -124,6 +124,16 @@ mission of Fig. 4 of the paper. The core publishes checkpoints and planned
 routes as retained MQTT messages, so the 3D view labels them without a
 configuration file.
 
+**Objectives (work in progress for Paper 2).** The files of
+`configs/missions/` declare what a mission asks of its vehicles, by order
+of priority. The mission core does not read them yet. This command checks
+a file and shows its objectives and weights:
+```bash
+python -m mission_dt.mission configs/missions/river-survey.toml
+```
+[`doc/mission-declaration.md`](doc/mission-declaration.md) describes the
+format.
+
 `experiments/staged_photo.py` places every agent at a fixed pose (goal equal
 to the current position), so the safety-sphere states (white, orange, red)
 appear from the first frame; one agent keeps patrolling to show the route
@@ -442,10 +452,11 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `mission_dt/` | `model.py` ($`\Gamma`$ and its functions), `core.py` (MQTT I/O and frame loop), `agents.py` (virtual agents), `mavlink_adapter.py` (MAVLink-to-MQTT adapter of a physical agent), `core_orig.py` (core of the submitted version) |
 | `mission_dt/bench/` | Experiment base: specifications, runner, trial-level statistics, reports, machine description, channel models |
 | `mission_dt/link.py` | Link emulator and vehicle faults |
+| `mission_dt/mission/` | Mission declaration: objectives, priorities, weights and the check before the mission |
 | `experiments/specs/` | Experiment specifications (TOML); `x0.py` holds the X0 trial functions and `link_check.py` the check of the emulated links |
 | `experiments/` | `run_e1.py` (E1 and the publication-rate measurement), `run_e2.py` (E2), `run_e3.py` (E3), `run_e4.py` (E4), `run_e5.py` (E5), `run_e6.py` (E6), `aggregate.py`, `paper_figures.py`, `make_figures.py`, `demo_mission.py`, `staged_photo.py`, `panel.py`, `clear_retained.py` |
 | `viz/` | 3D mission view (Ursina) |
-| `configs/` | Mission configuration files; `sitl_boat.parm` (ArduRover SITL defaults of E6) |
+| `configs/` | Mission configuration files; `missions/` (mission declarations with objectives); `sitl_boat.parm` (ArduRover SITL defaults of E6) |
 | `results/` | Raw data of the runs of Paper 1 (JSON), `summary.json` and `summary.md`, logs, and the first X0 batches; see `results/README.md`. Results of later papers are added when each paper is accepted (ADR 0007) |
 | `doc/figures/` | PNGs and values of Figs. 3, 5, and 6 |
 | `doc/images/` | Banner of this README and link preview of the repository |
@@ -454,6 +465,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `doc/asyncapi/` | AsyncAPI description of the MQTT contract |
 | `doc/development.md` | Development guide |
 | `doc/link-emulation.md` | Emulated links and vehicle faults: configuration and per-message record |
+| `doc/mission-declaration.md` | Mission declaration: every field, the types of objective and the check before the mission |
 | `pyproject.toml` | Project metadata, dependencies and tool settings |
 | `constraints/` | Frozen package versions of the reference machine |
 | `scripts/` | Measurement sessions on the reference machine: `run_sessions.ps1` (Windows, a batch of sessions), `run_session.sh` and `finish_batch.sh` (WSL2); `hooks/pre-commit` refuses unpublished results |
