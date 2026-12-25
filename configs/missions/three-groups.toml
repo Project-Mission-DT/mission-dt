@@ -1,0 +1,204 @@
+# Example of a mission declaration: 15 vehicles in 3 groups of 5, each
+# with 2 boats and 3 quadcopters. The limits are illustrative.
+# doc/mission-declaration.md describes every field.
+schema = 1
+
+[mission]
+id = "three-groups"
+description = "Three groups survey neighbouring sectors"
+duration_s = 300
+origin_deg = [-30.0577, -51.1729]
+telemetry_period_s = 0.12
+
+[vehicle_classes.boat]
+domain = "surface"
+position_error_m = 3.0
+speed_mps = 2.5
+drift_mps = 1.0
+
+[vehicle_classes.quadcopter]
+domain = "aerial"
+position_error_m = 3.0
+speed_mps = 12.0
+drift_mps = 5.0
+altitude_error_m = 3.0
+vertical_rate_mps = 2.0
+velocity_error_mps = 0.5
+acceleration_mps2 = 5.0
+
+[[vehicles]]
+id = "g1-boat1"
+class = "boat"
+
+[[vehicles]]
+id = "g1-boat2"
+class = "boat"
+
+[[vehicles]]
+id = "g1-quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g1-quad2"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g1-quad3"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g2-boat1"
+class = "boat"
+
+[[vehicles]]
+id = "g2-boat2"
+class = "boat"
+
+[[vehicles]]
+id = "g2-quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g2-quad2"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g2-quad3"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g3-boat1"
+class = "boat"
+
+[[vehicles]]
+id = "g3-boat2"
+class = "boat"
+
+[[vehicles]]
+id = "g3-quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g3-quad2"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g3-quad3"
+class = "quadcopter"
+
+[groups.g1]
+vehicles = [
+    "g1-boat1", "g1-boat2", "g1-quad1", "g1-quad2", "g1-quad3",
+]
+leader = "g1-boat1"
+
+[groups.g2]
+vehicles = [
+    "g2-boat1", "g2-boat2", "g2-quad1", "g2-quad2", "g2-quad3",
+]
+leader = "g2-boat1"
+
+[groups.g3]
+vehicles = [
+    "g3-boat1", "g3-boat2", "g3-quad1", "g3-quad2", "g3-quad3",
+]
+leader = "g3-boat1"
+
+[regions.focus1]
+vertices_m = [[-400, -100], [-200, -100], [-200, 100], [-400, 100]]
+
+[regions.sector1]
+vertices_m = [[-450, -200], [-150, -200], [-150, 200], [-450, 200]]
+
+[regions.focus2]
+vertices_m = [[-100, -100], [100, -100], [100, 100], [-100, 100]]
+
+[regions.sector2]
+vertices_m = [[-150, -200], [150, -200], [150, 200], [-150, 200]]
+
+[regions.focus3]
+vertices_m = [[200, -100], [400, -100], [400, 100], [200, 100]]
+
+[regions.sector3]
+vertices_m = [[150, -200], [450, -200], [450, 200], [150, 200]]
+
+[[levels]]
+name = "safety"
+ranking = ["keep-apart", "g1-in-sector", "g2-in-sector", "g3-in-sector"]
+importance = ["clearly", "equal", "equal"]
+
+[[levels]]
+name = "survey"
+ranking = [
+    "g1-coverage", "g2-coverage", "g3-coverage", "g1-formation",
+    "stay-in-contact",
+]
+importance = ["equal", "equal", "slightly", "slightly"]
+
+[objectives.keep-apart]
+type = "keep_apart"
+scope = "mission"
+distance_m = 10
+
+[objectives.g1-in-sector]
+type = "stay_inside"
+scope = "group"
+group = "g1"
+region = "sector1"
+
+[objectives.g2-in-sector]
+type = "stay_inside"
+scope = "group"
+group = "g2"
+region = "sector2"
+
+[objectives.g3-in-sector]
+type = "stay_inside"
+scope = "group"
+group = "g3"
+region = "sector3"
+
+[objectives.g1-coverage]
+type = "stay_inside"
+scope = "group"
+group = "g1"
+domain = "aerial"
+region = "focus1"
+at_least = 2
+description = "At every instant, two quadcopters or more are over the focus area"
+
+[objectives.g2-coverage]
+type = "stay_inside"
+scope = "group"
+group = "g2"
+domain = "aerial"
+region = "focus2"
+at_least = 2
+description = "At every instant, two quadcopters or more are over the focus area"
+
+[objectives.g3-coverage]
+type = "stay_inside"
+scope = "group"
+group = "g3"
+domain = "aerial"
+region = "focus3"
+at_least = 2
+description = "At every instant, two quadcopters or more are over the focus area"
+
+[objectives.g1-formation]
+type = "formation"
+scope = "group"
+group = "g1"
+pairs = "leader"
+min_distance_m = 15
+max_distance_m = 120
+tolerance_s = 20
+description = "A vehicle that leaves the formation is back within 20 s"
+
+[objectives.stay-in-contact]
+type = "stay_close"
+scope = "group"
+group = "g1"
+pairs = "leader"
+distance_m = 200
+description = "Group 1 stays in radio range of its leader"

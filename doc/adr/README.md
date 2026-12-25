@@ -15,6 +15,7 @@ with a new record that names it.
 | [0005](0005-reference-machine-for-timing-experiments.md) | Reference machine for timing experiments | Accepted | 2026-12-21 |
 | [0006](0006-link-emulation-and-fault-injection.md) | Link emulation and fault injection | Accepted | 2026-12-21 |
 | [0007](0007-results-of-unpublished-papers.md) | Results of papers not yet accepted stay private | Accepted | 2026-12-22 |
+| [0008](0008-mission-declaration-objectives-and-weights.md) | Mission declaration, objectives and weights | Accepted | 2026-12-25 |
 
 ## Template
 
