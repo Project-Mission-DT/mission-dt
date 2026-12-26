@@ -124,8 +124,27 @@ def test_move_arrives_at_the_time_asked() -> None:
     assert path.place(100.0)[1] == pytest.approx(200.0)
     with pytest.raises(ValueError, match="before the last one ends"):
         path.go(fixed((0.0, 0.0, 0.0)), 99.0, Speeds(8.0))
-    with pytest.raises(ValueError, match="no time to arrive"):
-        path.reach(fixed((0.0, 0.0, 0.0)), 100.0, Speeds(8.0))
+
+
+def test_busy_vehicle_arrives_later_and_not_faster() -> None:
+    path = Itinerary(fixed((0.0, 0.0, 0.0)))
+    path.go(fixed((0.0, 0.0, 0.0)), 95.0, Speeds(8.0))
+    free = path.free_at
+    aim, speeds = fixed((80.0, 0.0, 0.0)), Speeds(8.0)
+    needed = path.seconds(aim, free, speeds)
+    assert path.reach(aim, free + 2.0, speeds) == free
+    assert path.free_at == pytest.approx(free + needed)
+    assert needed > 10.0
+
+
+@pytest.mark.parametrize("first", range(0, 18, 3))
+def test_planned_quadcopters_can_fly_against_the_wind(first: int) -> None:
+    kinds = tuple(KINDS)[first : first + 3]
+    for seed in range(10):
+        for name, rows in scenario(seed, kinds).rows.items():
+            for a, b in itertools.pairwise(rows if "quad" in name else ()):
+                speed = math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0])
+                assert speed < 9.5, (seed, name, a[0])
 
 
 def test_climb_takes_its_own_time() -> None:

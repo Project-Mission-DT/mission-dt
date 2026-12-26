@@ -122,12 +122,16 @@ class Itinerary:
         return end
 
     def reach(self, aim: Aim, end: float, speeds: Speeds) -> float:
-        """Add a move that ends at ``end`` and return its start."""
+        """Add a move that ends at ``end`` and return its start.
+
+        A vehicle that is still busy leaves as soon as it is free, and
+        arrives later rather than going faster than its speeds allow.
+        """
         start = end
         for _ in range(8):
             start = end - self.seconds(aim, start, speeds)
-        start = max(start, self.free_at)
-        if end <= start:
-            raise ValueError(f"no time to arrive at {end:.1f} s")
+        if start < self.free_at:
+            start = self.free_at
+            end = start + self.seconds(aim, start, speeds)
         self._moves.append(_Move(start, end, aim))
         return start

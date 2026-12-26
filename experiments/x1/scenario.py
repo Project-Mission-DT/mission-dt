@@ -69,7 +69,13 @@ KINDS = {
 SHORT = ("path-short", "formation-short")
 """Short departures that the tolerances allow (decision D151)."""
 
-FAST = Speeds(8.0)
+FAST = Speeds(7.0)
+"""Usual speed of a planned detour, inside the group.
+
+With the movement of the group and a wind of 8 m/s, it still stays near
+the 15 m/s that the simulated quadcopter reaches through the air.
+"""
+
 CALM = Speeds(5.0)
 BOAT = Speeds(1.0, acceleration_mps2=0.15)
 
@@ -289,12 +295,15 @@ def _apart_crossing(g: Group) -> None:
     mover = g.draw.one_of(("quad1", "quad2"))
     partner = _partner(g, mover)
     level = at_height(g.usual[mover], g.height(partner))
-    start = _start(g.draw, 5.0, 20.0 if partner != "quad3" else 40.0)
+    latest = 20.0 if partner != "quad3" else 40.0
+    if mover == "quad2":
+        latest = 8.0  # it must be back in time for its visit
+    start = _start(g.draw, 5.0, latest)
     ready = g.go(mover, level, start)
     # The far point is as far behind the partner as the start is before
     # it, so the mover is halfway, and fastest, when it passes.
     aside = g.draw.between(1.0, 4.0) * g.draw.one_of((-2.0, 2.0))
-    middle = ready + 15.0
+    middle = ready + 18.0
     a, b = level(middle), g.usual[partner](middle)
     east, north = b[0] - a[0], b[1] - a[1]
     way = math.hypot(east, north)
@@ -303,7 +312,7 @@ def _apart_crossing(g: Group) -> None:
         east - aside * north / way,
         north + aside * east / way,
     )
-    arrival = g.go(mover, beyond, ready + 1.0, Speeds(8.0))
+    arrival = g.go(mover, beyond, ready + 1.0, FAST)
     side = at_height(beyond, g.height(mover))
     arrival = g.go(mover, side, arrival)
     g.home(mover, arrival)
@@ -544,9 +553,8 @@ def _path_short(g: Group) -> None:
 
 
 def _formation_short(g: Group) -> None:
-    aim = g.beside_leader(
-        "quad1", -g.draw.between(45.0, 60.0), g.draw.between(180.0, 182.0)
-    )
+    east, reach = g.draw.between(45.0, 60.0), g.draw.between(186.5, 188.5)
+    aim = g.beside_leader("quad1", -east, math.sqrt(reach**2 - east**2))
     start = _start(g.draw, 5.0, 60.0)
     g.detour("quad1", aim, start, g.draw.between(0.0, 1.0))
 

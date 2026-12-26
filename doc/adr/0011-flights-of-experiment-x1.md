@@ -21,6 +21,13 @@ cannot say when something happens.
   time (`mission_dt.sitl.plan`). A quadcopter gets the place and the
   velocity four times a second. ArduRover takes a place or a velocity, so
   a boat gets a velocity that also corrects its place.
+- **The simulated quadcopters may lean 45 degrees** (the default is 30).
+  With 30 they fly at most about 10 m/s through the air. In a rehearsal
+  with a wind of 5.5 m/s, a planned violation lasted less than a second,
+  because the quadcopter fell far behind its track. With 45 they reach
+  about 15 m/s, near what the wind and the tracks can ask. The planned
+  detours are also slower (7 m/s instead of 8), and a vehicle that is
+  still busy arrives later instead of flying faster.
 - **The battery is declared** by the track, and it is both reported and
   true. The simulators have no true value for it.
 - **One mission for all flights,** with every type of objective in each
@@ -53,6 +60,8 @@ cannot say when something happens.
 - The experiment runner of ADR 0004: it repeats trials that are compared
   with each other. Here a flight is raw material, and five of them share
   one round.
+- Less wind, for the quadcopters to keep up with 30 degrees: about 1.5 m/s
+  would be the limit for nine in ten planned flights.
 - One session of 24 hours: a problem of WSL would spoil all that follows.
 - To repeat a flight in which a planned violation did not happen: the
   flights would then be chosen by their result.
@@ -64,7 +73,9 @@ cannot say when something happens.
   real receiver. The condition with realistic errors adds them to the
   record.
 - The vehicles follow the plan within a few metres, so a crossing planned
-  at 4 m may happen at 5 m. The depth of each violation is measured.
+  at 4 m may happen at 5 m. Against the strongest winds a quadcopter may
+  fall further behind for some seconds. The depth and the times of each
+  violation are measured.
 - The flights with the independent models of the quadcopter are a campaign
   of their own.
 - In CI, a small autopilot stands for ArduPilot, and the planned tracks
