@@ -317,7 +317,10 @@ def fly(
                 core.run(mission.duration_s, goals=goals)
                 after = _cpu(pids, broker.pid)
                 time.sleep(TAIL_S)
-            crew.check(simulators)
+                crew.check(simulators)
+                # The collector makes up for its rest when it returns, so
+                # nothing may still be recorded then.
+                crew.stop()
         finally:
             crew.stop()
     return _results(flight, mission, t0, core, crew.adapters, before, after)

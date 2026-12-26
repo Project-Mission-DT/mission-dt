@@ -24,6 +24,7 @@ from mission_dt.bench.records import read_records
 from mission_dt.bench.runner import run
 from mission_dt.bench.spec import load_spec
 from mission_dt.record.reader import load_record
+from mission_dt.sitl import flight as flight_module
 from mission_dt.sitl.flight import Flight, FlightError, fly, steady_memory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,6 +157,25 @@ def test_collector_is_off_only_during_the_mission() -> None:
         assert not gc.isenabled()  # as it was before
     finally:
         gc.enable()
+
+
+def test_recording_ends_before_the_collector_returns(
+    fake_simulators: Path,
+    files: tuple[Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Otherwise its first stop leaves a hole at the end of the record."""
+    collecting: list[bool] = []
+    stop = flight_module._Crew.stop
+
+    def watched(crew: flight_module._Crew) -> None:
+        collecting.append(gc.isenabled())
+        stop(crew)
+
+    monkeypatch.setattr(flight_module._Crew, "stop", watched)
+    fly(Flight(*files, folder=tmp_path / "flight", index=9))
+    assert collecting[0] is False
 
 
 def test_a_simulator_that_ends_stops_the_flight(

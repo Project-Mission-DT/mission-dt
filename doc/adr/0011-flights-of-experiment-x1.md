@@ -8,8 +8,8 @@
 
 X1 compares the verdicts of the twin with what really happened. It needs
 flights in which each type of objective is violated in several ways, and
-others in which nothing is chosen by hand. The computer flies six missions
-at a time (load test), so the flights take about a day, and a power
+others in which nothing is chosen by hand. The computer flies five missions
+at a time, so the flights take about a day, and a power
 failure must not lose them.
 
 The routes of ADR 0010 are closed lists of points at one altitude. They
@@ -42,6 +42,8 @@ cannot say when something happens.
   lists of the mission grow. In a rehearsal with six missions side by
   side, every flight lost the true state for more than 100 ms. The core is
   not changed: only the program that flies simulated missions does this.
+  The collector returns after the recording ends, because it then stops
+  the program for about 300 ms.
 - **The records leave WSL after each session,** checked by their SHA-256.
 
 ## Alternatives considered
@@ -49,9 +51,9 @@ cannot say when something happens.
 - The missions and waypoints of the autopilot itself: the time of each
   point would depend on the wind, and the planned violations would move.
 - The experiment runner of ADR 0004: it repeats trials that are compared
-  with each other. Here a flight is raw material, and six of them share
+  with each other. Here a flight is raw material, and five of them share
   one round.
-- One session of 21 hours: a problem of WSL would spoil all that follows.
+- One session of 24 hours: a problem of WSL would spoil all that follows.
 - To repeat a flight in which a planned violation did not happen: the
   flights would then be chosen by their result.
 

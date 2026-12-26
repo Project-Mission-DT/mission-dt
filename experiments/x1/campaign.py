@@ -87,6 +87,9 @@ FREE_GIB = 8.0
 REAL_TIME_MIN = 0.99
 GAP_MAX_MS = 100.0
 FRAME_MS = 125.0
+NO_TRUE_STATE = "no true state"
+"""How the judge begins its reason when the record has a hole. Other
+objectives without a verdict only needed the mission to last longer."""
 
 CODE = (
     "configs/missions/x1.toml",
@@ -172,6 +175,13 @@ def problems(result: Mapping[str, Any]) -> list[str]:
         found.append(f"a simulator ran at {slowest:.3f} of real time")
     if gap > GAP_MAX_MS:
         found.append(f"{gap:.0f} ms without the true state")
+    blind = sum(
+        verdict["met"] is None
+        and str(verdict["reason"]).startswith(NO_TRUE_STATE)
+        for verdict in result["verdicts"].values()
+    )
+    if blind:
+        found.append(f"{blind} objectives without the true state they need")
     if result["frame_p99_ms"] > FRAME_MS or result["overruns"]:
         found.append(f"{result['overruns']} late frames of the core")
     return found

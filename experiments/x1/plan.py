@@ -33,12 +33,12 @@ class Size:
     random: int = 500
     calm_share: float = 0.2
     session: int = 100
-    together: int = 6
+    together: int = 5
     together_slow: int = 4
 
 
 FULL = Size()
-REHEARSAL = Size(calibration=6, planned=3, random=3, session=6)
+REHEARSAL = Size(calibration=5, planned=3, random=2, session=5)
 """Two short sessions, to see that everything works on a computer."""
 
 

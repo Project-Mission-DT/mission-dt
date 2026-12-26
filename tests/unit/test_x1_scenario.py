@@ -211,6 +211,6 @@ def test_full_campaign_has_the_flights_that_were_decided() -> None:
 
 def test_rehearsal_has_two_short_sessions() -> None:
     flights = flights_of("0" * 32, REHEARSAL)
-    assert [f.session for f in flights] == [1] * 6 + [2] * 6
+    assert [f.session for f in flights] == [1] * 5 + [2] * 5
     assert {f.block for f in flights} == {CALIBRATION, PLANNED, RANDOM}
     assert flights_of(SEED, REHEARSAL) != flights

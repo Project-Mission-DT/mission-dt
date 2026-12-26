@@ -14,9 +14,10 @@ pytest.importorskip("fcntl", reason="the campaign runs on Linux")
 pytest.importorskip("pymavlink")
 
 from experiments.x1 import campaign as cp
-from experiments.x1.plan import REHEARSAL
+from experiments.x1.plan import Size
 from experiments.x1.rounds import Job, Outcome
 
+SIZE = Size(calibration=6, planned=3, random=3, session=6, together=6)
 SEED = "0123456789abcdef0123456789abcdef"
 OBSERVED = {
     "level_rate_mps": 9.0,
@@ -50,7 +51,11 @@ def good() -> dict[str, Any]:
         "verdicts": {
             "g1-area": {"met": True, "when": []},
             "g2-area": {"met": False, "when": [stretch]},
-            "g3-boat-path": {"met": None, "when": []},
+            "g3-boat-path": {
+                "met": None,
+                "reason": "the record ends at 300 s",
+                "when": [],
+            },
         },
     }
 
@@ -92,7 +97,7 @@ def rounds() -> FakeRounds:
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
     path = tmp_path / "x1" / "test"
-    cp.Campaign.create(path, SEED, REHEARSAL, "test")
+    cp.Campaign.create(path, SEED, SIZE, "test")
     return path
 
 
@@ -173,7 +178,7 @@ def test_slow_flight_is_flown_again_and_failed_one_too(
     assert ends["c-003"] == (3, cp.OK)
     assert ends["c-004"] == (3, cp.GIVEN_UP)
     assert [len(r) for r in rounds.rounds] == [6, 3, 2]
-    assert campaign.together() == REHEARSAL.together  # one bad round only
+    assert campaign.together() == SIZE.together  # one bad round only
     lines = cp.read_journal(folder / cp.JOURNAL)
     assert lines[1]["timing"]["gap_max_ms"] == 150.0
     assert [x["round"] for x in lines] == [1] * 6 + [2] * 3 + [3] * 2
@@ -270,7 +275,7 @@ def test_damaged_copy_keeps_the_record(
 
 def test_a_campaign_is_never_replaced(folder: Path) -> None:
     with pytest.raises(cp.CampaignError, match="already a campaign"):
-        cp.Campaign.create(folder, SEED, REHEARSAL, "test")
+        cp.Campaign.create(folder, SEED, SIZE, "test")
     with (
         cp.only_one(folder),
         pytest.raises(cp.CampaignError, match="already running"),
@@ -287,6 +292,19 @@ def test_reasons_to_fly_again() -> None:
     assert len(cp.problems(bad)) == 2
 
 
+def test_flight_without_true_verdicts_is_flown_again() -> None:
+    """A hole after the last frame also leaves the judge without a verdict."""
+    blind = good()
+    blind["verdicts"]["g1-area"] = {
+        "met": None,
+        "reason": "no true state of g1-boat1 from 302.01 to 302.30 s",
+        "when": [],
+    }
+    assert cp.problems(blind) == [
+        "1 objectives without the true state they need"
+    ]
+
+
 def test_command_line(
     tmp_path: Path,
     rounds: FakeRounds,
@@ -297,7 +315,7 @@ def test_command_line(
     new = ["new", str(folder), "--rehearsal", "--seed"]
     assert cp.main([*new, "12"]) == cp.ERROR
     assert cp.main([*new, SEED]) == 0
-    assert "12 flights in 2 sessions" in capsys.readouterr().out
+    assert "10 flights in 2 sessions" in capsys.readouterr().out
     monkeypatch.setattr(cp.Campaign.__init__, "__defaults__", (rounds, None))
     assert cp.main(["run", str(folder), "--copy-to", "/nowhere"]) == 4
     assert cp.main(["run", str(folder)]) == cp.SESSION_DONE

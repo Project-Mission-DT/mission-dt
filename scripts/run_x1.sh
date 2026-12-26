@@ -11,7 +11,7 @@
 #
 #   NAME         name of the campaign; its folder is results/scratch/x1/NAME
 #   --seed       master seed, 32 hexadecimal digits; only for a new campaign
-#   --rehearsal  12 flights in two sessions instead of 1,100 in eleven
+#   --rehearsal  10 flights in two sessions instead of 1,100 in eleven
 #   --settle     seconds to wait before the first flight (default 0)
 #   --copy-to    folder that receives the records and the results
 #                (for example /mnt/d/Temp)
