@@ -150,6 +150,33 @@ def _limits_table(results: Sequence[Item]) -> str:
     return _table(head, rows)
 
 
+def _timing_table(journal: Sequence[Item]) -> str:
+    """Compare the attempts by the number of missions at a time."""
+    rows = []
+    for together in sorted({line["together"] for line in journal}):
+        lines = [x for x in journal if x["together"] == together]
+        gaps = [x["timing"]["gap_max_ms"] for x in lines if "timing" in x]
+        rows.append(
+            (
+                together,
+                len({x["round"] for x in lines}),
+                len(lines),
+                sum(bool(x.get("spoiled")) for x in lines),
+                _middle(gaps),
+                f"{max(gaps):.1f}" if gaps else "-",
+            )
+        )
+    head = (
+        "Missions at a time",
+        "Rounds",
+        "Attempts",
+        "Spoiled",
+        "Median largest gap (ms)",
+        "Worst gap (ms)",
+    )
+    return _table(head, rows)
+
+
 def _count(journal: Sequence[Item], status: str) -> int:
     return sum(line["status"] == status for line in journal)
 
@@ -185,12 +212,16 @@ def report_text(
         f"`{about['code_digest']}`",
         f"- Attempts: {len(journal)}. Flown again because the computer fell "
         f"behind: {_count(journal, 'again')}. Failed: "
-        f"{_count(journal, 'failed')}. Given up after three attempts: "
+        f"{_count(journal, 'failed')}. Given up: "
         f"{_count(journal, 'given up')}",
         f"- Flights past a declared limit: {', '.join(past) or 'none'}",
         f"- Objectives without a true verdict: {unsettled}",
         "",
         _table(("Block", "Flights", "Flown"), blocks),
+        "",
+        "## How well the computer kept up",
+        "",
+        _timing_table(journal),
         "",
     ]
     if not results:

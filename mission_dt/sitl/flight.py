@@ -16,6 +16,7 @@ vehicle with the log of its simulator.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import re
@@ -25,7 +26,8 @@ import sys
 import threading
 import time
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from types import TracebackType
@@ -91,6 +93,25 @@ def with_duration(text: str, duration_s: float) -> str:
     if count != 1:
         raise FlightError("the mission file must have one duration_s line")
     return changed
+
+
+@contextmanager
+def steady_memory() -> Iterator[None]:
+    """Keep Python's collector of cyclic garbage out of a mission.
+
+    The collector stops every thread of the program at once, for longer
+    as the lists of the mission grow: 40 ms with one mission and more than
+    100 ms with six side by side. During such a stop the true state is not
+    received. Almost all the memory is freed without it.
+    """
+    was_on = gc.isenabled()
+    gc.collect()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was_on:
+            gc.enable()
 
 
 class Broker:
@@ -280,21 +301,22 @@ def fly(
         crew = _Crew(vehicles, routes, flight.host, recorder)
         try:
             crew.wait_ready(simulators)
-            core = MissionDT(host=flight.host, recorder=recorder)
-            t0 = wait_start() if wait_start else time.time() + LEAD_S
-            time.sleep(max(0.0, t0 - time.time()))
-            recorder.start(t0)
-            pids = [*simulators.pids.values()]
-            before = _cpu(pids, broker.pid)
-            for adapter in crew.adapters.values():
-                adapter.follow(t0)
-            goals = {
-                name: (*route.points_deg[0], route.altitude_m)
-                for name, route in routes.items()
-            }
-            core.run(mission.duration_s, goals=goals)
-            after = _cpu(pids, broker.pid)
-            time.sleep(TAIL_S)
+            with steady_memory():
+                core = MissionDT(host=flight.host, recorder=recorder)
+                t0 = wait_start() if wait_start else time.time() + LEAD_S
+                time.sleep(max(0.0, t0 - time.time()))
+                recorder.start(t0)
+                pids = [*simulators.pids.values()]
+                before = _cpu(pids, broker.pid)
+                for adapter in crew.adapters.values():
+                    adapter.follow(t0)
+                goals = {
+                    name: (*route.points_deg[0], route.altitude_m)
+                    for name, route in routes.items()
+                }
+                core.run(mission.duration_s, goals=goals)
+                after = _cpu(pids, broker.pid)
+                time.sleep(TAIL_S)
             crew.check(simulators)
         finally:
             crew.stop()

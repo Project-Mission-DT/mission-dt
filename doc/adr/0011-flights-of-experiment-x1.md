@@ -37,6 +37,11 @@ cannot say when something happens.
 - **The calibration flights come first.** Each flight is compared with the
   limits that the mission declares. If a calibration flight goes past one,
   the evaluation does not start.
+- **Python's collector of cyclic garbage is off during a flight.** It
+  stops every thread of the program at once, longer and longer as the
+  lists of the mission grow. In a rehearsal with six missions side by
+  side, every flight lost the true state for more than 100 ms. The core is
+  not changed: only the program that flies simulated missions does this.
 - **The records leave WSL after each session,** checked by their SHA-256.
 
 ## Alternatives considered

@@ -67,14 +67,21 @@ NOT_READY = 4
 ALL_DONE = 10
 """Exit status; ``scripts/run_x1.ps1`` acts on them."""
 
-ATTEMPTS = 3
-"""A flight that cannot be used this many times is given up."""
+ATTEMPTS = {FAILED: 3, AGAIN: 10}
+"""A flight is given up after this many failures, or spoiled attempts.
+
+A slow computer says nothing about the flight, so it gets more attempts.
+"""
 
 BAD_ROUNDS = 3
 """Rounds in a row without one usable flight that end the session."""
 
+RECENT_ROUNDS = 5
+SLOW_ROUNDS = 2
 SLOW_SHARE = 0.1
-"""Share of repeated flights in a session that calls for smaller rounds."""
+"""When to fly fewer missions at a time (D181): in the last five rounds,
+two or more had to be repeated in part, and so did more than 10% of their
+flights. One short disturbance is not enough."""
 
 FREE_GIB = 8.0
 REAL_TIME_MIN = 0.99
@@ -93,6 +100,10 @@ CODE = (
 
 class CampaignError(RuntimeError):
     """Raised when the campaign cannot go on, with what to do about it."""
+
+
+class BadRoundsError(RuntimeError):
+    """Raised when round after round is spoiled: a fresh start may help."""
 
 
 def code_digest(root: Path = ROOT) -> str:
@@ -164,6 +175,17 @@ def problems(result: Mapping[str, Any]) -> list[str]:
     if result["frame_p99_ms"] > FRAME_MS or result["overruns"]:
         found.append(f"{result['overruns']} late frames of the core")
     return found
+
+
+def timing(result: Mapping[str, Any]) -> dict[str, float]:
+    """Summarise how well the computer kept up with a flight."""
+    vehicles = result["vehicles"].values()
+    return {
+        "real_time_min": min(v["real_time_factor"] for v in vehicles),
+        "gap_max_ms": round(max(v["largest_gap_ms"] for v in vehicles), 1),
+        "frame_p99_ms": round(result["frame_p99_ms"], 1),
+        "late_frames": result["overruns"],
+    }
 
 
 def over_limits(result: Mapping[str, Any]) -> dict[str, dict[str, float]]:
@@ -261,20 +283,21 @@ class Campaign:
         )
 
     def together(self) -> int:
-        """Missions at the same time: fewer after a slow session (D181)."""
-        sessions = {f.id: f.session for f in self.flights}
-        flown: dict[int, int] = {}
-        slow: dict[int, int] = {}
-        for line in self.journal():
-            session = sessions[line["flight"]]
-            flown[session] = flown.get(session, 0) + 1
-            if line["status"] == AGAIN:
-                slow[session] = slow.get(session, 0) + 1
-        too_slow = any(
-            n >= 3 and n > SLOW_SHARE * flown[session]
-            for session, n in slow.items()
-        )
-        return self.size.together_slow if too_slow else self.size.together
+        """Missions in the next round: fewer on a slow computer (D181).
+
+        Once lowered, the number stays low until the end of the campaign.
+        """
+        journal = self.journal()
+        fewer = self.size.together_slow
+        if any(line["together"] == fewer for line in journal):
+            return fewer
+        rounds = sorted({line["round"] for line in journal})[-RECENT_ROUNDS:]
+        recent = [line for line in journal if line["round"] in rounds]
+        slow = [line for line in recent if line.get("spoiled")]
+        too_slow = len(
+            {line["round"] for line in slow}
+        ) >= SLOW_ROUNDS and len(slow) > SLOW_SHARE * len(recent)
+        return fewer if too_slow else self.size.together
 
     # -------------------------------------------------------- one session
     def run_session(self, copy_to: Path | None = None) -> int:
@@ -290,18 +313,20 @@ class Campaign:
             return ALL_DONE
         last = max(f.session for f in self.flights)
         self._check_disk(copy_to)
-        together = self.together()
         self._say(
-            f"session {session} of {last}: starts, {together} missions at a "
-            "time"
+            f"session {session} of {last}: starts, {self.together()} "
+            "missions at a time"
         )
         started = _now()
-        self._fly_session(session, together)
+        try:
+            self._fly_session(session)
+        except BadRoundsError:
+            self._finish(copy_to)  # what is known helps to find the cause
+            raise
         append(
             self.folder / SESSIONS,
             {
                 "session": session,
-                "together": together,
                 "started_utc": started,
                 "ended_utc": _now(),
             },
@@ -312,9 +337,10 @@ class Campaign:
             return OUTSIDE_LIMITS
         return SESSION_DONE if self.next_session() else ALL_DONE
 
-    def _fly_session(self, session: int, together: int) -> None:
+    def _fly_session(self, session: int) -> None:
         plans = [f for f in self.flights if f.session == session]
         bad_rounds = 0
+        together = self.together()
         while True:
             progress = Progress.of(self.journal())
             waiting = [f for f in plans if f.id not in progress.finished]
@@ -322,18 +348,28 @@ class Campaign:
                 return
             # a flight to repeat goes to the end of the queue
             waiting.sort(key=lambda f: progress.attempts.get(f.id, 0))
-            usable = self._round(waiting[:together], progress)
+            usable = self._round(waiting[:together], progress, together)
             bad_rounds = 0 if usable else bad_rounds + 1
             self._tell(session)
+            before, together = together, self.together()
+            if together != before:
+                self._say(
+                    f"the computer falls behind: {together} missions at a "
+                    f"time from now on, instead of {before}"
+                )
             if bad_rounds >= BAD_ROUNDS:
-                raise CampaignError(
+                raise BadRoundsError(
                     f"no usable flight in {BAD_ROUNDS} rounds in a row; the "
                     f"reasons are in {self.folder / JOURNAL}"
                 )
 
-    def _round(self, plans: Sequence[FlightPlan], progress: Progress) -> int:
+    def _round(
+        self, plans: Sequence[FlightPlan], progress: Progress, together: int
+    ) -> int:
         """Fly one round, write it down and count the usable flights."""
         air = self.folder / AIR
+        journal = self.journal()
+        number = 1 + max((line["round"] for line in journal), default=0)
         jobs = [
             Job(plan.id, plan.seed, scenario(plan.seed, plan.kinds))
             for plan in plans
@@ -352,16 +388,26 @@ class Campaign:
                 "attempt": attempt,
                 "status": OK,
                 "why": why,
+                "round": number,
+                "together": together,
                 "ended_utc": _now(),
             }
+            if outcome.result is not None:
+                line["timing"] = timing(outcome.result)
             if outcome.result is not None and not why:
                 usable += 1
                 self._keep(plan, job, outcome.result, air / plan.id)
                 line["over_limits"] = over_limits(outcome.result)
             else:
-                line["status"] = FAILED if outcome.result is None else AGAIN
+                status = FAILED if outcome.result is None else AGAIN
+                line["spoiled"] = status == AGAIN
+                line["status"] = status
                 self._say(f"{plan.id}, attempt {attempt}: {'; '.join(why)}")
-                if attempt >= ATTEMPTS:
+                same = sum(
+                    old["flight"] == plan.id and old["status"] == status
+                    for old in journal
+                )
+                if same + 1 >= ATTEMPTS[status]:
                     line["status"] = GIVEN_UP
             append(self.folder / JOURNAL, line)
         shutil.rmtree(air)
@@ -586,6 +632,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CampaignError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return NOT_READY
+    except BadRoundsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return ERROR
     except (OSError, ValueError) as exc:
         print(f"error: {exc!r}", file=sys.stderr)
         return ERROR

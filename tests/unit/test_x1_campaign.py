@@ -14,7 +14,7 @@ pytest.importorskip("fcntl", reason="the campaign runs on Linux")
 pytest.importorskip("pymavlink")
 
 from experiments.x1 import campaign as cp
-from experiments.x1.plan import REHEARSAL, Size
+from experiments.x1.plan import REHEARSAL
 from experiments.x1.rounds import Job, Outcome
 
 SEED = "0123456789abcdef0123456789abcdef"
@@ -145,19 +145,23 @@ def test_interrupted_session_goes_on_from_the_last_flight(
     assert not (folder / cp.AIR).exists()
 
 
+def slow() -> dict[str, Any]:
+    """Give a result in which the computer fell behind."""
+    result = good()
+    result["vehicles"]["g1-boat1"]["largest_gap_ms"] = 150.0
+    return result
+
+
 def test_slow_flight_is_flown_again_and_failed_one_too(
     folder: Path, rounds: FakeRounds
 ) -> None:
-    slow = good()
-    slow["vehicles"]["g1-boat1"]["largest_gap_ms"] = 150.0
-
     def change(name: str, attempt: int) -> dict[str, Any] | str | None:
         if name == "c-002" and attempt == 1:
-            return slow
+            return slow()
         if name == "c-003" and attempt < 3:
             return "the broker did not start"
         if name == "c-004":
-            return slow
+            return "always the same error"
         return None
 
     rounds.change = change
@@ -169,7 +173,39 @@ def test_slow_flight_is_flown_again_and_failed_one_too(
     assert ends["c-003"] == (3, cp.OK)
     assert ends["c-004"] == (3, cp.GIVEN_UP)
     assert [len(r) for r in rounds.rounds] == [6, 3, 2]
-    assert campaign.together() == REHEARSAL.together_slow
+    assert campaign.together() == REHEARSAL.together  # one bad round only
+    lines = cp.read_journal(folder / cp.JOURNAL)
+    assert lines[1]["timing"]["gap_max_ms"] == 150.0
+    assert [x["round"] for x in lines] == [1] * 6 + [2] * 3 + [3] * 2
+
+
+def test_two_slow_rounds_leave_fewer_missions_at_a_time(
+    folder: Path, rounds: FakeRounds
+) -> None:
+    rounds.change = lambda name, attempt: slow() if attempt < 3 else None
+    assert cp.Campaign(folder, rounds).run_session() == cp.SESSION_DONE
+    assert [len(r) for r in rounds.rounds] == [6, 6, 4, 2]
+    assert {status for *_, status in statuses(folder)} == {cp.AGAIN, cp.OK}
+    rounds.change = lambda name, attempt: None
+    assert cp.Campaign(folder, rounds).run_session() == cp.ALL_DONE
+    assert [len(r) for r in rounds.rounds[4:]] == [4, 2]  # it stays low
+    text = (folder / "report.md").read_text(encoding="utf-8")
+    assert "| 6 | 2 | 12 | 12 | 150.0 | 150.0 |" in text
+    assert "| 4 | 4 | 12 | 0 | 40.0 | 40.0 |" in text
+
+
+def test_spoiled_rounds_ask_for_a_fresh_start(
+    folder: Path, rounds: FakeRounds, tmp_path: Path
+) -> None:
+    rounds.change = lambda name, attempt: slow()
+    with pytest.raises(cp.BadRoundsError, match="3 rounds in a row"):
+        cp.Campaign(folder, rounds).run_session(tmp_path)
+    archive = tmp_path / "mission-dt-x1-test" / "results.zip"
+    with zipfile.ZipFile(archive) as content:
+        assert cp.JOURNAL in content.namelist()
+    rounds.change = lambda name, attempt: None
+    assert cp.Campaign(folder, rounds).run_session() == cp.SESSION_DONE
+    assert cp.GIVEN_UP not in {status for *_, status in statuses(folder)}
 
 
 def test_calibration_past_a_limit_stops_before_the_evaluation(
@@ -196,16 +232,6 @@ def test_evaluation_past_a_limit_is_reported_and_goes_on(
     rounds.change = lambda name, attempt: fast if name == "r-001" else None
     cp.Campaign(folder, rounds).run_session()
     assert cp.Campaign(folder, rounds).run_session() == cp.ALL_DONE
-
-
-def test_session_gives_up_when_nothing_works(
-    tmp_path: Path, rounds: FakeRounds
-) -> None:
-    folder = tmp_path / "bad"
-    cp.Campaign.create(folder, SEED, Size(20, 0, 0, session=20), "test")
-    rounds.change = lambda name, attempt: "no simulators"
-    with pytest.raises(cp.CampaignError, match="3 rounds in a row"):
-        cp.Campaign(folder, rounds).run_session()
 
 
 def test_changed_code_does_not_go_on(

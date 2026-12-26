@@ -7,6 +7,7 @@ to the folder of the real simulators, one more test flies with them.
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import shutil
@@ -23,7 +24,7 @@ from mission_dt.bench.records import read_records
 from mission_dt.bench.runner import run
 from mission_dt.bench.spec import load_spec
 from mission_dt.record.reader import load_record
-from mission_dt.sitl.flight import Flight, FlightError, fly
+from mission_dt.sitl.flight import Flight, FlightError, fly, steady_memory
 
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = ROOT / "experiments" / "specs"
@@ -141,6 +142,20 @@ def test_flight_is_recorded_and_judged(
     assert record.header.seed == 3
     assert record.telemetry["boat1"]
     assert record.commands["quad1"]
+
+
+def test_collector_is_off_only_during_the_mission() -> None:
+    assert gc.isenabled()
+    with steady_memory():
+        assert not gc.isenabled()
+    assert gc.isenabled()
+    gc.disable()
+    try:
+        with steady_memory():
+            pass
+        assert not gc.isenabled()  # as it was before
+    finally:
+        gc.enable()
 
 
 def test_a_simulator_that_ends_stops_the_flight(
