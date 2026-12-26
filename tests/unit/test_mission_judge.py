@@ -14,9 +14,16 @@ from mission_dt.mission.judge import Truth, judge, judge_formula
 from mission_dt.mission.motion import Motion, MotionError, Track
 from mission_dt.mission.objectives import (
     Always,
+    And,
     Apart,
+    AtLeast,
+    AtMost,
+    CountAtLeast,
+    Eventually,
     Inside,
     Not,
+    Or,
+    ReachedBefore,
     Respond,
     TimeWindow,
 )
@@ -330,3 +337,89 @@ def test_a_step_along_the_border_of_a_corridor() -> None:
     when = Motion([track]).when(Inside("a", route))
     ((start, _),) = when.spans
     assert start[0] == pytest.approx((11.594 - 8.0) / 10.594, abs=1e-3)
+
+
+# ---------------------------------------------------------------- depth
+def depths(truth: Truth) -> list[Any]:
+    return [v.depth for v in truth.violations]
+
+
+def test_depth_of_a_condition_that_must_hold() -> None:
+    leave = {"type": "stay_inside", "scope": "mission", "region": "base"}
+    truth = {"a": states(eastward)}  # 90 m beyond the border at 10 s
+    assert depths(run(leave, truth)) == [pytest.approx(90.0, abs=1e-6)]
+    limits = {
+        "type": "keep_between",
+        "scope": "mission",
+        "quantity": "altitude",
+        "min": 10,
+        "max": 30,
+    }
+    climb = {"a": states(lambda t: (0.0, 0.0, 5.0 * t))}
+    assert depths(run(limits, climb)) == [
+        pytest.approx(10.0, abs=1e-6),
+        pytest.approx(20.0, abs=1e-6),
+    ]
+
+
+def test_depth_of_a_crossing_is_at_its_closest_point() -> None:
+    apart = {"type": "keep_apart", "scope": "mission", "distance_m": 5}
+    truth = {
+        "a": states(eastward),
+        "b": states(lambda t: (30.0, 3.0, 20.0)),
+    }
+    assert depths(run(apart, truth)) == [pytest.approx(2.0, abs=0.01)]
+
+
+def test_depth_with_a_tolerance_is_what_was_missing_at_the_best_time() -> None:
+    """The vehicle leaves at 1 s and never comes back, or comes back late."""
+    route = {
+        "type": "stay_inside",
+        "scope": "mission",
+        "region": "base",
+        "tolerance_s": 1.5,
+    }
+    (depth,) = depths(run(route, {"a": states(eastward)}))
+    # at the last instant, 10 s, it is 90 m away and still leaving
+    assert depth == pytest.approx(90.0, abs=0.3)
+
+    def out_and_back(t: float) -> tuple[float, float, float]:
+        return (min(10 * t, max(0.0, 60 - 10 * t)), 0.0, 20.0)
+
+    # out from 1 to 5 s; from 1 s on, 3 s later it is still 10 m away
+    (depth,) = depths(
+        run({**route, "tolerance_s": 3.0}, {"a": states(out_and_back)})
+    )
+    # the best start is where leaving and coming back are as far: 1.5 s
+    assert depth == pytest.approx(5.0, abs=0.3)
+
+
+def test_depth_of_a_place_never_reached() -> None:
+    reach = {
+        "type": "reach",
+        "scope": "mission",
+        "region": "goal",
+        "deadline_s": 4,
+    }
+    truth = {"a": states(eastward)}  # 10 m short of it at the deadline
+    assert depths(run(reach, truth)) == [pytest.approx(10.0, abs=1e-6)]
+
+
+def test_a_rule_on_the_past_has_no_depth() -> None:
+    track = Track("a", (0.0, 1.0), ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)), {})
+    place = Region("far", ((50, 0), (60, 0), (60, 9)))
+    past = ReachedBefore("a", place, AtLeast("a", "altitude", 5.0))
+    window = TimeWindow(((0.0, 1.0),))
+    motion = Motion([track])
+    both = And((past, AtMost("a", "altitude", 1.0)))
+    for condition in (
+        past,
+        Not(past),
+        Or((both, past)),
+        CountAtLeast(2, (past, past)),
+    ):
+        assert motion.margin(condition, 0.5) is None
+    got = judge_formula("it", Always(window, past), motion)
+    assert depths(got) == [None]
+    got = judge_formula("it", Eventually(window, past), motion)
+    assert depths(got) == [None]

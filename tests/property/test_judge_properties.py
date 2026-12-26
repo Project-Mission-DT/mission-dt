@@ -196,3 +196,16 @@ def test_timed_formulas(
         assert reached.met is True
     if reached.met:
         assert reached.held_s is not None
+
+
+@given(a=tracks("a"), b=tracks("b"), condition=plain)
+def test_the_margin_has_the_sign_of_the_condition(
+    a: Track, b: Track, condition: Condition
+) -> None:
+    motion = Motion([a, b])
+    found = motion.when(condition)
+    for t in INSTANTS[::7]:
+        margin = motion.margin(condition, t)
+        assert margin is not None
+        if clear_of(found, t) and abs(margin) > 1e-6:
+            assert found.contains(t) == (margin > 0)

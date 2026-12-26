@@ -111,6 +111,17 @@ class Track:
             raise MotionError(f"no true value of {name} for {self.vehicle}")
         return self.signals[name]
 
+    def value(self, name: str, t: float) -> float:
+        """Altitude or a signal at an instant of the track."""
+        if name == ALTITUDE:
+            return self.at(t)[2]
+        values = self.quantity(name)
+        i = bisect.bisect_right(self.times, t) - 1
+        if i >= len(self.times) - 1:
+            return values[-1]
+        a, b = self.times[i], self.times[i + 1]
+        return values[i] + (t - a) / (b - a) * (values[i + 1] - values[i])
+
     def at(self, t: float) -> tuple[float, float, float]:
         """Position at an instant between the first and the last sample."""
         i = bisect.bisect_right(self.times, t) - 1
@@ -159,6 +170,50 @@ class Motion:
                     found = TimeSet.of(self._spans(condition))
                     self._known[condition] = found & self.domain
                 return self._known[condition]
+
+    def margin(self, condition: Condition, t: float) -> float | None:
+        """How far the condition is from changing, negative when it fails.
+
+        In metres for places and distances, in the unit of the signal
+        otherwise: the smallest one of an "and", the largest one of an
+        "or". None when the condition looks at the past, which has no
+        distance.
+        """
+        match condition:
+            case Not(part):
+                inner = self.margin(part, t)
+                return None if inner is None else -inner
+            case And(parts):
+                return self._ranked(parts, len(parts), t)
+            case Or(parts):
+                return self._ranked(parts, 1, t)
+            case CountAtLeast(count, parts):
+                return self._ranked(parts, count, t)
+            case ReachedBefore():
+                return None
+            case Inside(vehicle, region):
+                return region.margin(self._track(vehicle).at(t)[:2])
+            case Apart(first, second, distance):
+                return self._gap(first, second, t) - distance
+            case Near(first, second, distance):
+                return distance - self._gap(first, second, t)
+            case AtLeast(vehicle, name, bound):
+                return self._track(vehicle).value(name, t) - bound
+            case AtMost(vehicle, name, bound):
+                return bound - self._track(vehicle).value(name, t)
+
+    def _ranked(
+        self, parts: Sequence[Condition], count: int, t: float
+    ) -> float | None:
+        """Return the margin that ``count`` of the parts reach or pass."""
+        margins = [self.margin(p, t) for p in parts]
+        known = [m for m in margins if m is not None]
+        if len(known) < len(margins):
+            return None
+        return sorted(known, reverse=True)[count - 1]
+
+    def _gap(self, first: str, second: str, t: float) -> float:
+        return math.dist(self._track(first).at(t), self._track(second).at(t))
 
     def _track(self, vehicle: str) -> Track:
         if vehicle not in self.tracks:

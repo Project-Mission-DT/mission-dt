@@ -177,6 +177,8 @@ class MavlinkAdapter:
         rates, switch to GUIDED, and arm."""
         t_end = time.time() + timeout_s
         self.mav.wait_heartbeat(timeout=timeout_s)
+        # ArduRover sends this one by itself, ArduCopter does not
+        self._interval(MAV.MAVLINK_MSG_ID_EKF_STATUS_REPORT, 2)
         while time.time() < t_end:
             m = self.mav.recv_match(
                 type="EKF_STATUS_REPORT", blocking=True, timeout=1
@@ -343,22 +345,23 @@ class MavlinkAdapter:
     def run(self):
         while not self._stop.is_set():
             m = self.mav.recv_match(blocking=True, timeout=0.5)
-            if m is None:
-                continue
-            t = m.get_type()
-            if t == "ATTITUDE":
-                self.att = (m.roll, m.pitch, m.yaw)
-            elif t == "SYS_STATUS":
-                self.vb = m.voltage_battery / 1000.0
-            elif t == "GLOBAL_POSITION_INT":
-                t_rx = time.time()
-                self.n_pos += 1
-                if self.recorder is not None:
-                    self.home_alt = (m.alt - m.relative_alt) / 1e3
-                if self.n_pos % self.publish_every == 0:
-                    self._publish(m, t_rx)
-            elif t == "SIM_STATE" and self.recorder is not None:
-                self._record_truth(m, time.time())
+            if m is not None:
+                self._handle(m, time.time())
+
+    def _handle(self, m, t_rx):
+        t = m.get_type()
+        if t == "ATTITUDE":
+            self.att = (m.roll, m.pitch, m.yaw)
+        elif t == "SYS_STATUS":
+            self.vb = m.voltage_battery / 1000.0
+        elif t == "GLOBAL_POSITION_INT":
+            self.n_pos += 1
+            if self.recorder is not None:
+                self.home_alt = (m.alt - m.relative_alt) / 1e3
+            if self.n_pos % self.publish_every == 0:
+                self._publish(m, t_rx)
+        elif t == "SIM_STATE" and self.recorder is not None:
+            self._record_truth(m, t_rx)
 
     def stop(self):
         self._stop.set()

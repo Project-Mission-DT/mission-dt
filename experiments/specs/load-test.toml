@@ -1,0 +1,118 @@
+# Load test (package P4): 15 simulated vehicles per mission, and several
+# missions side by side. It decides how the flights of X1 are run.
+
+[experiment]
+id = "LOAD-TEST"
+title = "Simulated missions that one computer can fly at the same time"
+question = "How many missions with 15 ArduPilot simulators, recorded and followed by the core, can this computer fly at the same time without falling behind real time?"
+trial = "experiments.load_test:load_test"
+
+[parameters]
+mission = "configs/missions/three-groups.toml"
+routes = "configs/flights/three-groups.toml"
+duration_s = 300.0
+ready_s = 420.0
+
+[factors]
+missions = [1, 2, 4, 6, 8, 10]
+
+[methods]
+names = ["platform"]
+
+[seeds]
+evaluation = [1]
+calibration = []
+
+[execution]
+pause_s = 10.0
+
+[analysis]
+rules = [
+    "One trial is one level: a number of missions flown side by side, each with its own broker, core, recorder and 15 simulators.",
+    "A level passes when every metric with a limit respects it. The metrics give the worst mission and the worst vehicle.",
+    "The number of missions for X1 is at most the largest level that passes with every smaller level passing too.",
+    "Each flight of X1 reports the same metrics, so a flight in which the computer fell behind is seen and flown again.",
+    "The core receives the telemetry and sends commands, but the vehicles follow their own routes, as in X1.",
+]
+
+[[metrics]]
+name = "real_time_min"
+better = "higher"
+limit = 0.99
+limit_kind = "min"
+description = "Simulated time divided by real time, slowest vehicle"
+
+[[metrics]]
+name = "truth_gap_max_ms"
+unit = "ms"
+limit = 100.0
+description = "Longest time without a true state; above it the judge gives no verdict"
+
+[[metrics]]
+name = "late_p99_ms"
+unit = "ms"
+description = "Error of the time of the true state, 99th percentile, worst vehicle; 10 ms are 0.1 m at 10 m/s"
+
+[[metrics]]
+name = "unsettled"
+unit = "objectives"
+limit = 0.0
+description = "Objectives that the judge could not settle from the record"
+
+[[metrics]]
+name = "frame_p99_ms"
+unit = "ms"
+limit = 125.0
+description = "99th percentile of the frame time of the core, worst mission"
+
+[[metrics]]
+name = "overruns"
+unit = "frames"
+limit = 0.0
+
+[[metrics]]
+name = "telemetry_p99_ms"
+unit = "ms"
+description = "From the publication to the core, worst mission"
+
+[[metrics]]
+name = "violations"
+unit = "objectives"
+better = "none"
+description = "Objectives really violated; the routes were planned for none"
+
+[[metrics]]
+name = "cpu_mean"
+better = "none"
+description = "Processors in use, 0 to 1, whole computer"
+
+[[metrics]]
+name = "cpu_max"
+better = "none"
+
+[[metrics]]
+name = "cpus_simulators"
+unit = "processors"
+better = "none"
+description = "Processors used by the simulators"
+
+[[metrics]]
+name = "cpus_platform"
+unit = "processors"
+better = "none"
+description = "Processors used by core, adapters, recorder and broker"
+
+[[metrics]]
+name = "free_memory_min_mib"
+unit = "MiB"
+better = "none"
+
+[[metrics]]
+name = "record_mib"
+unit = "MiB"
+better = "none"
+description = "Size of the largest record"
+
+[quick]
+parameters = { mission = "configs/missions/three-groups.toml", routes = "configs/flights/three-groups.toml", duration_s = 60.0, ready_s = 300.0 }
+factors = { missions = [1] }

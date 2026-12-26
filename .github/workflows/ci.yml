@@ -33,7 +33,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       - name: Install
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,sitl]"
       - name: Formatting (PEP 8, Ruff)
         run: ruff format --check .
       - name: Lint (Ruff)
@@ -59,7 +59,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       - name: Install
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,sitl]"
       - name: Unit and property tests
         run: >-
           python -m pytest -m "unit or property"
@@ -80,10 +80,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mosquitto
-      # On the hosted runner, mosquitto started by hand could not open
-      # the repository's mosquitto.conf. The service reads its own
-      # /etc/mosquitto/conf.d instead, so the repository's settings
-      # (listener 127.0.0.1:1883, anonymous access, TCP_NODELAY) go there.
+      # Since Ubuntu 26.04, a security profile (AppArmor) lets Mosquitto
+      # read its configuration only from /etc/mosquitto. The service gets
+      # the repository's settings there (listener 127.0.0.1:1883, anonymous
+      # access, TCP_NODELAY). The tests of the simulated flights start
+      # brokers of their own, with files in /tmp, so the profile gets one
+      # more rule.
+      - name: Let Mosquitto use files in /tmp
+        run: |
+          if [ -f /etc/apparmor.d/mosquitto ]; then
+            sudo mkdir -p /etc/apparmor.d/local
+            echo "file /tmp/** rw," | sudo tee /etc/apparmor.d/local/mosquitto
+            sudo apparmor_parser -r /etc/apparmor.d/mosquitto
+          fi
       - name: Start the broker of the experiments
         run: |
           sudo install -m 644 mosquitto.conf \
@@ -91,6 +100,6 @@ jobs:
           sudo systemctl restart mosquitto
           systemctl is-active mosquitto
       - name: Install
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,sitl]"
       - name: Integration tests
         run: python -m pytest -m integration

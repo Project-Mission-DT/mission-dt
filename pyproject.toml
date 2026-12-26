@@ -22,8 +22,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# MAVLink-to-MQTT adapter and SITL experiments (E6)
-sitl = ["pymavlink>=2.4"]
+# MAVLink-to-MQTT adapter and simulated flights (E6, ADR 0010)
+sitl = ["mcap>=1.2", "pymavlink>=2.4"]
 # figures of the experiments
 plots = ["matplotlib>=3.8"]
 # records of missions (ADR 0009)
@@ -109,7 +109,13 @@ convention = "pep257"
 # ----------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.11"
-files = ["mission_dt", "experiments/x0.py", "experiments/link_check.py"]
+files = [
+    "mission_dt",
+    "experiments/x0.py",
+    "experiments/link_check.py",
+    "experiments/load_test.py",
+    "experiments/model_check.py",
+]
 strict = true
 warn_unreachable = true
 pretty = true
@@ -119,9 +125,13 @@ module = ["paho.*", "pymavlink.*", "matplotlib.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# The link check drives the core and the agents of Paper 1, which have no
-# type hints yet; its own code is checked.
-module = ["experiments.link_check"]
+# These modules drive the core, the agents and the adapter of Paper 1,
+# which have no type hints yet; their own code is checked.
+module = [
+    "experiments.link_check",
+    "mission_dt.sitl.flight",
+    "mission_dt.sitl.vehicle",
+]
 disallow_untyped_calls = false
 
 [[tool.mypy.overrides]]

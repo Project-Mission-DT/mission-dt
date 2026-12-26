@@ -67,11 +67,12 @@ def truth_text(truths: Mapping[str, Truth]) -> str:
             continue
         lines.append(f"  {name}: {'met' if truth.met else 'VIOLATED'}")
         for v in truth.violations:
+            depth = "" if v.depth is None else f", depth {v.depth:.2f}"
             brief = ", shorter than a frame" if v.shorter_than_frame() else ""
             lines.append(
                 f"    {', '.join(v.vehicles)}: {v.start_s:.3f} to "
                 f"{v.end_s:.3f} s ({v.duration_s:.3f} s{brief}), "
-                f"known at {v.known_s:.3f} s"
+                f"known at {v.known_s:.3f} s{depth}"
             )
     lines.append(f"Frame of the twin: {FRAME_S * 1e3:g} ms")
     return "\n".join(lines)

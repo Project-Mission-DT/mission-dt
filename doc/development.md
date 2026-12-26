@@ -118,6 +118,14 @@ MCAP file (ADR 0009). Losses and faults can be applied to the file
 afterwards, and `python -m mission_dt.record <file> --judge` says which
 objectives were really met. `doc/mission-record.md` describes it.
 
+### Simulated flights and load test
+
+`scripts/setup_ardupilot.sh` builds the ArduPilot simulators and
+`scripts/run_load_test.sh` measures how many missions of 15 vehicles the
+computer flies at the same time (ADR 0010). They use a Python environment
+of their own, because the packages of the timing sessions must not
+change. `doc/load-test.md` describes both and how to fly one mission.
+
 ### X0 after every package
 
 X0 runs the Paper 1 experiments E1 to E4 on the current core

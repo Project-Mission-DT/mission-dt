@@ -9,10 +9,17 @@ kept, because the twin works in frames of 125 ms and calls an objective
 violated only when it fails during a whole frame. A violation shorter
 than a frame can never be confirmed by the twin, even with perfect
 telemetry, so the experiments report it apart.
+
+The depth of a violation is kept too (decision D160). The twin confirms
+one only when it is deeper than the uncertainty of the telemetry, so
+duration and depth together tell a violation that the twin could not
+confirm from one that it missed because messages were lost.
 """
 
 from __future__ import annotations
 
+import math
+from collections import deque
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -33,6 +40,9 @@ from .spec import MissionSpec
 from .timesets import TimeSet
 
 FRAME_S = 0.125
+FINE_S = 0.005
+COARSE_S = 0.02
+"""Steps between the instants at which the depth is measured."""
 
 
 @dataclass(frozen=True)
@@ -45,12 +55,21 @@ class Violation:
     reached, they are those of the whole window. ``known_s`` is when it
     became a fact: at once, at the deadline, or at the end of the window.
     Times count from the start of the mission.
+
+    ``depth`` says how badly the rule was broken, in metres or in the unit
+    of the signal. For a condition that must hold all the time, it is the
+    largest distance from holding. For a place or an answer that did not
+    come in time, it is how much was still missing at the best moment. For
+    a tolerance or a deadline, it is the largest such value over the
+    broken instants. It is measured at steps of 5 to 20 ms, so it may be
+    short by the way made in half a step. None for a rule on the past.
     """
 
     vehicles: tuple[str, ...]
     start_s: float
     end_s: float
     known_s: float
+    depth: float | None = None
 
     @property
     def duration_s(self) -> float:
@@ -169,7 +188,7 @@ def _judge(formula: Timed, motion: Motion) -> _Part:
                 _instants(window) & motion.domain
             )
             return _Part(
-                tuple(_violations(vehicles, broken, 0.0)),
+                tuple(_violations(motion, condition, broken, 0.0, vehicles)),
                 window.end <= motion.end,
             )
         case Respond(window, trigger, response, within_s):
@@ -178,7 +197,11 @@ def _judge(formula: Timed, motion: Motion) -> _Part:
             decided = TimeSet.closed([(0.0, motion.end - within_s)])
             unknown = decided.missing_in(late)
             return _Part(
-                tuple(_violations(vehicles, late & decided, within_s)),
+                tuple(
+                    _violations(
+                        motion, response, late & decided, within_s, vehicles
+                    )
+                ),
                 window.end <= motion.end and not unknown,
             )
         case Eventually(window, condition):
@@ -199,12 +222,85 @@ def _reached(
         return _Part((), True, stay)
     if window.end > motion.end:
         return _Part((), False)
-    never = Violation(vehicles, window.start, window.end, window.end)
+    missing = [
+        _shortfalls(motion, condition, _steps(a, b))
+        for a, b in window.intervals
+    ]
+    known = [min(m) for m in missing if m is not None]
+    never = Violation(
+        vehicles,
+        window.start,
+        window.end,
+        window.end,
+        min(known, default=None),
+    )
     return _Part((never,), True)
 
 
 def _violations(
-    vehicles: tuple[str, ...], broken: TimeSet, delay_s: float
+    motion: Motion,
+    condition: Condition,
+    broken: TimeSet,
+    within_s: float,
+    vehicles: tuple[str, ...],
 ) -> Iterable[Violation]:
     for start, end in broken.spans:
-        yield Violation(vehicles, start[0], end[0], start[0] + delay_s)
+        a, b = start[0], end[0]
+        depth = _depth(motion, condition, a, b, within_s)
+        yield Violation(vehicles, a, b, a + within_s, depth)
+
+
+def _steps(start: float, end: float) -> list[float]:
+    """Instants from start to end, closer together in a short stretch."""
+    length = end - start
+    step = min(COARSE_S, max(FINE_S, length / 200))
+    n = max(8, math.ceil(length / step))
+    return [start + length * i / n for i in range(n)] + [end]
+
+
+def _shortfalls(
+    motion: Motion, condition: Condition, times: Sequence[float]
+) -> list[float] | None:
+    """How much the condition misses at each instant; None if unknown."""
+    values = []
+    for t in times:
+        margin = motion.margin(condition, t)
+        if margin is None:
+            return None
+        values.append(-margin)
+    return values
+
+
+def _depth(
+    motion: Motion,
+    condition: Condition,
+    start: float,
+    end: float,
+    within_s: float,
+) -> float | None:
+    """Largest shortfall over the broken instants.
+
+    With a time to answer, the shortfall of an instant is the smallest one
+    until its deadline.
+    """
+    times = _steps(start, end + within_s)
+    short = _shortfalls(motion, condition, times)
+    if short is None:
+        return None
+    if within_s == 0:
+        return max(0.0, *short)
+    deepest = 0.0
+    waiting: deque[int] = deque()  # positions of rising shortfalls
+    ahead = 0
+    for i, t in enumerate(times):
+        if t > end:
+            break
+        while ahead < len(times) and times[ahead] <= t + within_s:
+            while waiting and short[waiting[-1]] >= short[ahead]:
+                waiting.pop()
+            waiting.append(ahead)
+            ahead += 1
+        while waiting[0] < i:
+            waiting.popleft()
+        deepest = max(deepest, short[waiting[0]])
+    return deepest

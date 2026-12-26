@@ -1,0 +1,35 @@
+# ArduCopter SITL defaults of the simulated quadcopters (frame "quad").
+# The speeds, accelerations and lean angle keep the defaults of ArduCopter
+# 4.7.1. The compass offsets undo the ones that the simulator adds, and the
+# other values come from ArduPilot's own parameters for its simulator
+# (Tools/autotest/default_params/copter.parm).
+FRAME_CLASS 1
+FRAME_TYPE 0
+ARMING_SKIPCHK -1
+BATT_MONITOR 4
+COMPASS_OFS_X 5
+COMPASS_OFS_Y 13
+COMPASS_OFS_Z -18
+COMPASS_OFS2_X 5
+COMPASS_OFS2_Y 13
+COMPASS_OFS2_Z -18
+COMPASS_OFS3_X 5
+COMPASS_OFS3_Y 13
+COMPASS_OFS3_Z -18
+INS_ACCOFFS_X 0.001
+INS_ACCOFFS_Y 0.001
+INS_ACCOFFS_Z 0.001
+INS_ACCSCAL_X 1.001
+INS_ACCSCAL_Y 1.001
+INS_ACCSCAL_Z 1.001
+INS_ACC2OFFS_X 0.001
+INS_ACC2OFFS_Y 0.001
+INS_ACC2OFFS_Z 0.001
+INS_ACC2SCAL_X 1.001
+INS_ACC2SCAL_Y 1.001
+INS_ACC2SCAL_Z 1.001
+MOT_THST_EXPO 0.65
+MOT_THST_HOVER 0.39
+MOT_BAT_VOLT_MIN 9.6
+MOT_BAT_VOLT_MAX 12.8
+FS_THR_ENABLE 0
