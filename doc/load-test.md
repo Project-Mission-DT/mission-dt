@@ -90,3 +90,20 @@ points_m = [[-270, 0], [-285, 26], [-315, 26]]
 The vehicle starts at the first point and repeats the route until the
 mission ends. Boats have no altitude. The quadcopters take off before the
 mission starts.
+
+## Tracks
+
+A track gives the place of a vehicle at each time, so what happens in a
+flight, and when, is known before it starts. Between two rows the vehicle
+moves in a straight line:
+
+```toml
+[tracks.g1-quad1]
+# time (s), east (m), north (m), altitude (m)
+rows = [[0, 0, 0, 20], [10, 50, 0, 20], [30, 50, 0, 60]]
+signals.battery = [[0, 16.2], [300, 13.1]]  # time (s), value
+```
+
+A file has routes or tracks, not both. A track gives every signal that the
+mission declares for the vehicle. Experiment X1 writes its tracks by itself
+(`doc/x1.md`).

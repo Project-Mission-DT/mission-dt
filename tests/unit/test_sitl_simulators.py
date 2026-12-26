@@ -86,3 +86,20 @@ def test_a_port_in_use_stops_the_flight(tmp_path: Path) -> None:
         simulators = Simulators([BOAT], tmp_path / "run", tmp_path)
         with pytest.raises(RuntimeError, match="in use"):
             simulators.__enter__()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a shell")
+def test_folder_may_be_relative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = programs(tmp_path / "bin", 'echo "$@"; exec sleep 60')
+    monkeypatch.chdir(tmp_path)
+    with Simulators([QUAD], Path("flight"), folder):
+        extra = tmp_path / "flight" / "q" / "extra.parm"
+        log = tmp_path / "flight" / "q" / "simulator.log"
+        end = time.monotonic() + 10
+        while not log.read_text(encoding="utf-8"):
+            assert time.monotonic() < end
+            time.sleep(0.05)
+        assert str(extra) in log.read_text(encoding="utf-8")
+        assert extra.read_text(encoding="utf-8") == "SIM_WIND_SPD 8\n"

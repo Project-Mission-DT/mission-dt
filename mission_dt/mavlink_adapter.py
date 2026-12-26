@@ -338,9 +338,13 @@ class MavlinkAdapter:
                 v_east=m.ve,
                 v_north=m.vn,
                 v_up=-m.vd,
-                signals={},
+                signals=self._true_signals(t_rx),
             ),
         )
+
+    def _true_signals(self, t_rx):
+        """Signals of the true state; the simulator gives none."""
+        return {}
 
     def run(self):
         while not self._stop.is_set():
