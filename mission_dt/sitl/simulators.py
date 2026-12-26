@@ -102,7 +102,7 @@ class Simulators:
         binaries: Path | None = None,
     ) -> None:
         self.vehicles = tuple(vehicles)
-        self.folder = folder
+        self.folder = folder.resolve()  # each simulator runs in its own
         self.binaries = binaries or binaries_folder()
         self._running: dict[str, subprocess.Popen[bytes]] = {}
 

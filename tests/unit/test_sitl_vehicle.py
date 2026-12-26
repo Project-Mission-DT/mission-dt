@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -13,8 +14,9 @@ pytest.importorskip("pymavlink")
 
 from mission_dt import mavlink_adapter as ma
 from mission_dt.model import M_PER_DEG
+from mission_dt.sitl import vehicle as vh
 from mission_dt.sitl.flight import FlightError, with_duration
-from mission_dt.sitl.plan import Route
+from mission_dt.sitl.plan import Route, TimedTrack
 from mission_dt.sitl.vehicle import RouteVehicle
 
 NORTH_20 = -30.0 + 20 / M_PER_DEG
@@ -96,7 +98,7 @@ def test_route_goes_from_point_to_point_and_repeats(make: Any) -> None:
     vehicle = make("surface", 0.0)
     send(vehicle, position(-30.0), 10.0)
     assert vehicle.mav.targets == []  # the mission did not start yet
-    vehicle.follow()
+    vehicle.follow(10.5)
     send(vehicle, position(-30.0), 11.0)
     assert vehicle.mav.targets[-1][5] == round(NORTH_20 * 1e7)
     send(vehicle, position(-30.0), 12.0)
@@ -106,6 +108,52 @@ def test_route_goes_from_point_to_point_and_repeats(make: Any) -> None:
     send(vehicle, position(NORTH_20), 18.0)
     assert vehicle.points_reached == 1
     assert vehicle.mav.targets[-1][5] == -300000000
+
+
+def track_of(altitude: float) -> TimedTrack:
+    """Ten seconds to the east at 1 m/s, with a battery that falls."""
+    return TimedTrack(
+        ((0.0, 0.0, 0.0, altitude), (10.0, 10.0, 0.0, altitude)),
+        (-30.0, -51.0),
+        {"battery": ((0.0, 16.0), (10.0, 15.0))},
+    )
+
+
+def test_quadcopter_gets_the_place_and_the_velocity(make: Any) -> None:
+    quad = make("aerial", 20.0)
+    quad.route = track_of(20.0)
+    quad.follow(100.0)
+    send(quad, position(-30.0), 105.0)
+    target = quad.mav.targets[-1]
+    assert target[4] == vh.POSITION_AND_VELOCITY
+    assert target[7] == 20.0
+    assert target[8:11] == pytest.approx((0.0, 1.0, 0.0))
+    send(quad, position(-30.0), 105.1)
+    assert len(quad.mav.targets) == 1  # not so soon
+
+
+def test_boat_is_pulled_towards_its_place(make: Any) -> None:
+    boat = make("surface", 0.0)
+    boat.route = track_of(0.0)
+    boat.follow(100.0)
+    send(boat, position(-30.0), 101.0)  # 1 m behind
+    north, east, _ = boat.mav.targets[-1][8:11]
+    assert boat.mav.targets[-1][4] == vh.VELOCITY_ONLY
+    assert north == pytest.approx(0.0, abs=1e-6)
+    assert east == pytest.approx(1.0 + vh.PULL_PER_S, rel=1e-3)
+    send(boat, position(NORTH_20), 102.0)  # far away: at most this fast
+    north, east, _ = boat.mav.targets[-1][8:11]
+    assert math.hypot(north, east) == pytest.approx(vh.BOAT_SPEED_MPS)
+
+
+def test_battery_of_the_track_is_reported_and_true(make: Any) -> None:
+    quad = make("aerial", 20.0)
+    quad.route = track_of(20.0)
+    quad.follow(100.0)
+    send(quad, position(-30.0), 104.0)
+    assert quad.vb == pytest.approx(15.6)
+    assert quad._true_signals(104.0) == {"battery": pytest.approx(15.6)}
+    assert make("aerial", 20.0)._true_signals(1.0) == {}
 
 
 def test_commands_of_the_core_do_not_move_the_vehicle(make: Any) -> None:

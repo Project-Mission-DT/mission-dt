@@ -18,6 +18,7 @@ with a new record that names it.
 | [0008](0008-mission-declaration-objectives-and-weights.md) | Mission declaration, objectives and weights | Accepted | 2026-12-25 |
 | [0009](0009-mission-record-and-true-verdicts.md) | Record of a mission and true verdicts | Accepted | 2026-12-25 |
 | [0010](0010-simulated-flights-and-load-test.md) | Simulated flights with ArduPilot and load test | Accepted | 2026-12-25 |
+| [0011](0011-flights-of-experiment-x1.md) | Flights of experiment X1 | Accepted | 2026-12-26 |
 
 ## Template
 

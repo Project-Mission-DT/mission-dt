@@ -16,6 +16,7 @@ vehicle with the log of its simulator.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import re
@@ -25,8 +26,9 @@ import sys
 import threading
 import time
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -40,7 +42,8 @@ from ..record.__main__ import judge_record
 from ..record.reader import load_record
 from ..record.recorder import MissionRecorder
 from . import GO, READY, RECORD, RESULT, measure
-from .plan import Route, load_routes
+from .limits import observe_all
+from .plan import SURFACE, Route, TimedTrack, load_routes
 from .simulators import Simulators, SimVehicle
 from .vehicle import RouteVehicle
 
@@ -90,6 +93,25 @@ def with_duration(text: str, duration_s: float) -> str:
     if count != 1:
         raise FlightError("the mission file must have one duration_s line")
     return changed
+
+
+@contextmanager
+def steady_memory() -> Iterator[None]:
+    """Keep Python's collector of cyclic garbage out of a mission.
+
+    The collector stops every thread of the program at once, for longer
+    as the lists of the mission grow: 40 ms with one mission and more than
+    100 ms with six side by side. During such a stop the true state is not
+    received. Almost all the memory is freed without it.
+    """
+    was_on = gc.isenabled()
+    gc.collect()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was_on:
+            gc.enable()
 
 
 class Broker:
@@ -155,7 +177,7 @@ class _Crew:
     def __init__(
         self,
         vehicles: Sequence[SimVehicle],
-        routes: Mapping[str, Route],
+        routes: Mapping[str, Route | TimedTrack],
         host: str,
         recorder: MissionRecorder,
     ) -> None:
@@ -223,7 +245,9 @@ class _Crew:
 
 
 def sim_vehicles(
-    mission: MissionSpec, routes: Mapping[str, Route], flight: Flight
+    mission: MissionSpec,
+    routes: Mapping[str, Route | TimedTrack],
+    flight: Flight,
 ) -> list[SimVehicle]:
     """Place each vehicle at the start of its route, with its instance."""
     first = flight.index * len(mission.vehicles)
@@ -277,22 +301,26 @@ def fly(
         crew = _Crew(vehicles, routes, flight.host, recorder)
         try:
             crew.wait_ready(simulators)
-            core = MissionDT(host=flight.host, recorder=recorder)
-            t0 = wait_start() if wait_start else time.time() + LEAD_S
-            time.sleep(max(0.0, t0 - time.time()))
-            recorder.start(t0)
-            pids = [*simulators.pids.values()]
-            before = _cpu(pids, broker.pid)
-            for adapter in crew.adapters.values():
-                adapter.follow()
-            goals = {
-                name: (*route.points_deg[0], route.altitude_m)
-                for name, route in routes.items()
-            }
-            core.run(mission.duration_s, goals=goals)
-            after = _cpu(pids, broker.pid)
-            time.sleep(TAIL_S)
-            crew.check(simulators)
+            with steady_memory():
+                core = MissionDT(host=flight.host, recorder=recorder)
+                t0 = wait_start() if wait_start else time.time() + LEAD_S
+                time.sleep(max(0.0, t0 - time.time()))
+                recorder.start(t0)
+                pids = [*simulators.pids.values()]
+                before = _cpu(pids, broker.pid)
+                for adapter in crew.adapters.values():
+                    adapter.follow(t0)
+                goals = {
+                    name: (*route.points_deg[0], route.altitude_m)
+                    for name, route in routes.items()
+                }
+                core.run(mission.duration_s, goals=goals)
+                after = _cpu(pids, broker.pid)
+                time.sleep(TAIL_S)
+                crew.check(simulators)
+                # The collector makes up for its rest when it returns, so
+                # nothing may still be recorded then.
+                crew.stop()
         finally:
             crew.stop()
     return _results(flight, mission, t0, core, crew.adapters, before, after)
@@ -323,7 +351,9 @@ def _results(
     frames_ms = [x * 1e3 for x in core.frame_compute]
     latency_ms = [x * 1e3 for x in core.msg_latencies]
     path = flight.folder / RECORD
-    truths = judge_record(load_record(path))
+    record = load_record(path)
+    truths = judge_record(record)
+    observed = observe_all(record, mission)
     return {
         "mission": mission.id,
         "index": flight.index,
@@ -343,6 +373,10 @@ def _results(
                 ),
                 "points_reached": a.points_reached,
                 "rejected": a.truth_rejected,
+                "observed": asdict(observed[name]),
+                "over_limits": observed[name].over(
+                    mission.vehicles[name].limits, a.domain == SURFACE
+                ),
             }
             for name, a in adapters.items()
         },
@@ -363,6 +397,7 @@ def _results(
                 "met": truth.met,
                 "reason": truth.reason,
                 "violations": len(truth.violations),
+                "when": [asdict(v) for v in truth.violations],
             }
             for name, truth in truths.items()
         },

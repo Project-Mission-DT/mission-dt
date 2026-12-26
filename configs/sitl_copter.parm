@@ -1,11 +1,15 @@
 # ArduCopter SITL defaults of the simulated quadcopters (frame "quad").
-# The speeds, accelerations and lean angle keep the defaults of ArduCopter
-# 4.7.1. The compass offsets undo the ones that the simulator adds, and the
-# other values come from ArduPilot's own parameters for its simulator
+# The speeds and accelerations keep the defaults of ArduCopter 4.7.1. The
+# lean angle is 45 degrees instead of 30: with 30, the simulated quadcopter
+# cannot fly faster than about 10 m/s through the air, and falls behind its
+# track in a headwind. With 45 it reaches about 15 m/s. The compass offsets
+# undo the ones that the simulator adds, and the other values come from
+# ArduPilot's own parameters for its simulator
 # (Tools/autotest/default_params/copter.parm).
 FRAME_CLASS 1
 FRAME_TYPE 0
 ARMING_SKIPCHK -1
+ATC_ANGLE_MAX 45
 BATT_MONITOR 4
 COMPASS_OFS_X 5
 COMPASS_OFS_Y 13

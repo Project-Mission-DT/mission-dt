@@ -38,11 +38,15 @@ from .objectives import (
     ALTITUDE,
     AllOf,
     Always,
+    And,
     Apart,
     AtLeast,
     AtMost,
+    Atom,
+    Condition,
     Inside,
     Near,
+    Not,
     Timed,
     TimeWindow,
     atoms,
@@ -122,7 +126,15 @@ def _objective(mission: MissionSpec, name: str) -> Iterator[Finding]:
         # A condition that must hold once needs one sure frame; one that
         # must always hold needs a sure verdict in every frame.
         lasting = isinstance(part, Always)
+        # To stay out of a region leaves all the room outside it.
+        outside = (
+            set(_kept_out(part.condition))
+            if isinstance(part, Always)
+            else set()
+        )
         for atom in atoms(part):
+            if atom in outside:
+                continue
             match atom:
                 case Inside(vehicle, region):
                     key = (vehicle, region.name)
@@ -138,6 +150,16 @@ def _objective(mission: MissionSpec, name: str) -> Iterator[Finding]:
                     if key not in seen:
                         seen.add(key)
                         yield from _band(mission, name, key, part)
+
+
+def _kept_out(condition: Condition) -> Iterator[Atom]:
+    """Yield the regions that vehicles must not be in."""
+    match condition:
+        case Not(Inside() as atom):
+            yield atom
+        case And(parts):
+            for part in parts:
+                yield from _kept_out(part)
 
 
 def _judge(

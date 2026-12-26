@@ -1,4 +1,4 @@
-"""A simulated ArduPilot vehicle that follows a route.
+"""A simulated ArduPilot vehicle that follows a route or a track.
 
 It is the adapter of a physical vehicle (``mission_dt.mavlink_adapter``)
 with one difference: the vehicle flies its own route, which the
@@ -17,7 +17,7 @@ from pymavlink import mavutil
 
 from ..mavlink_adapter import MavlinkAdapter
 from ..model import M_PER_DEG
-from .plan import SURFACE, Route
+from .plan import SURFACE, Goal, Route, TimedTrack
 
 MAV = mavutil.mavlink
 POSITION_ONLY = (
@@ -30,6 +30,31 @@ POSITION_ONLY = (
     | MAV.POSITION_TARGET_TYPEMASK_YAW_IGNORE
     | MAV.POSITION_TARGET_TYPEMASK_YAW_RATE_IGNORE
 )
+POSITION_AND_VELOCITY = (
+    MAV.POSITION_TARGET_TYPEMASK_AX_IGNORE
+    | MAV.POSITION_TARGET_TYPEMASK_AY_IGNORE
+    | MAV.POSITION_TARGET_TYPEMASK_AZ_IGNORE
+    | MAV.POSITION_TARGET_TYPEMASK_YAW_IGNORE
+    | MAV.POSITION_TARGET_TYPEMASK_YAW_RATE_IGNORE
+)
+VELOCITY_ONLY = (
+    POSITION_AND_VELOCITY
+    | MAV.POSITION_TARGET_TYPEMASK_X_IGNORE
+    | MAV.POSITION_TARGET_TYPEMASK_Y_IGNORE
+    | MAV.POSITION_TARGET_TYPEMASK_Z_IGNORE
+)
+GOAL_PERIOD_S = 0.24
+"""A vehicle on a track gets a new goal this often."""
+
+PULL_PER_S = 0.4
+"""Speed that a boat adds towards its place, for each metre of distance."""
+
+BOAT_SPEED_MPS = 3.0
+"""Largest speed asked of a boat on a track."""
+
+BATTERY = "battery"
+"""Signal of a track that replaces the voltage in the telemetry."""
+
 REACHED_M = {"surface": 3.0, "aerial": 2.0}
 """Distance at which a point of the route counts as reached."""
 
@@ -49,7 +74,12 @@ class RouteVehicle(MavlinkAdapter):
     """
 
     def __init__(
-        self, name: str, url: str, route: Route, domain: str, **options: Any
+        self,
+        name: str,
+        url: str,
+        route: Route | TimedTrack,
+        domain: str,
+        **options: Any,
     ) -> None:
         self.route = route
         self.samples: list[tuple[float, float]] = []
@@ -58,6 +88,7 @@ class RouteVehicle(MavlinkAdapter):
         self.lean_deg = 0.0
         self.points_reached = 0
         self._moving = threading.Event()
+        self._t0 = math.inf
         self._next = 1
         self._sent = -math.inf
         super().__init__(name, url, domain=domain, **options)
@@ -75,8 +106,9 @@ class RouteVehicle(MavlinkAdapter):
             self._take_off()
         return self.altitude >= self.route.altitude_m - ALTITUDE_SLACK_M
 
-    def follow(self) -> None:
-        """Start the route."""
+    def follow(self, t0: float) -> None:
+        """Start the route; ``t0`` is the start of the mission."""
+        self._t0 = t0
         self._moving.set()
 
     def _take_off(self) -> None:
@@ -98,13 +130,61 @@ class RouteVehicle(MavlinkAdapter):
         self.act_latencies.append(now - a["t_pub"])
 
     def _publish(self, gpi: Any, t_rx: float) -> None:
+        signals = self._true_signals(t_rx)
+        if BATTERY in signals:
+            self.vb = round(signals[BATTERY], 2)
         super()._publish(gpi, t_rx)
         if self._moving.is_set():
             self._advance(gpi.lat / 1e7, gpi.lon / 1e7, t_rx)
 
     def _advance(self, lat: float, lon: float, now: float) -> None:
+        """Send the vehicle to where its route or track asks."""
+        if isinstance(self.route, Route):
+            self._next_point(self.route, lat, lon, now)
+        elif now - self._sent >= GOAL_PERIOD_S:
+            self._sent = now
+            self._keep_track(self.route.goal(now - self._t0), lat, lon)
+
+    def _keep_track(self, goal: Goal, lat: float, lon: float) -> None:
+        """Ask for the place and the velocity that the track gives now.
+
+        ArduRover takes a velocity or a place, not both, so the velocity
+        of a boat includes what corrects its place.
+        """
+        ve, vn, mask = goal.east_mps, goal.north_mps, POSITION_AND_VELOCITY
+        if self.domain == SURFACE:
+            mask = VELOCITY_ONLY
+            scale = M_PER_DEG * math.cos(math.radians(lat))
+            ve += PULL_PER_S * (goal.lon - lon) * scale
+            vn += PULL_PER_S * (goal.lat - lat) * M_PER_DEG
+            over = math.hypot(ve, vn) / BOAT_SPEED_MPS
+            if over > 1.0:
+                ve, vn = ve / over, vn / over
+        with self._tx:
+            self.mav.mav.set_position_target_global_int_send(
+                0,
+                self.mav.target_system,
+                self.mav.target_component,
+                MAV.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT,
+                mask,
+                round(goal.lat * 1e7),
+                round(goal.lon * 1e7),
+                goal.altitude_m,
+                *(vn, ve, -goal.up_mps),
+                *(0, 0, 0, 0, 0),
+            )
+
+    def _true_signals(self, t_rx: float) -> dict[str, float]:
+        """Signals that the track declares: they are true by definition."""
+        if isinstance(self.route, Route):
+            return {}
+        return self.route.signals_at(t_rx - self._t0)
+
+    def _next_point(
+        self, route: Route, lat: float, lon: float, now: float
+    ) -> None:
         """Go on to the next point when the current one was reached."""
-        points = self.route.points_deg
+        points = route.points_deg
         goal = points[self._next]
         north = (goal[0] - lat) * M_PER_DEG
         east = (goal[1] - lon) * M_PER_DEG * math.cos(math.radians(lat))
@@ -124,7 +204,7 @@ class RouteVehicle(MavlinkAdapter):
                 POSITION_ONLY,
                 round(goal[0] * 1e7),
                 round(goal[1] * 1e7),
-                self.route.altitude_m,
+                route.altitude_m,
                 *(0, 0, 0, 0, 0, 0, 0, 0),
             )
 

@@ -1,0 +1,395 @@
+# Mission of experiment X1: 15 vehicles in three groups of five, each
+# with every type of objective. The group moves north at 1 m/s inside its
+# own sector, 320 m wide and 440 m long. Every flight of X1 uses this file;
+# the tracks of the vehicles change from flight to flight
+# (experiments/x1/scenario.py).
+
+schema = 1
+
+[mission]
+id = "x1"
+description = "Three groups move north, each with a visit, a path and bases"
+duration_s = 300
+origin_deg = [-30.0577, -51.1729]
+telemetry_period_s = 0.12
+
+# Limits of ArduPilot 4.7.1 with slack. The calibration flights check them
+# before the evaluation flights start.
+[vehicle_classes.boat]
+domain = "surface"
+position_error_m = 3.0
+speed_mps = 2.5
+drift_mps = 1.0
+
+[vehicle_classes.quadcopter]
+domain = "aerial"
+position_error_m = 3.0
+speed_mps = 12.0
+drift_mps = 5.0
+altitude_error_m = 3.0
+vertical_rate_mps = 3.0
+velocity_error_mps = 0.5
+acceleration_mps2 = 7.0
+signals.battery = { error = 0.05, rate_per_s = 0.05 }
+
+[[vehicles]]
+id = "g1-boat1"
+class = "boat"
+
+[[vehicles]]
+id = "g1-boat2"
+class = "boat"
+
+[[vehicles]]
+id = "g1-quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g1-quad2"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g1-quad3"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g2-boat1"
+class = "boat"
+
+[[vehicles]]
+id = "g2-boat2"
+class = "boat"
+
+[[vehicles]]
+id = "g2-quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g2-quad2"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g2-quad3"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g3-boat1"
+class = "boat"
+
+[[vehicles]]
+id = "g3-boat2"
+class = "boat"
+
+[[vehicles]]
+id = "g3-quad1"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g3-quad2"
+class = "quadcopter"
+
+[[vehicles]]
+id = "g3-quad3"
+class = "quadcopter"
+
+[groups.g1]
+vehicles = [
+    "g1-boat1", "g1-boat2", "g1-quad1", "g1-quad2", "g1-quad3",
+]
+leader = "g1-boat1"
+
+[groups.g2]
+vehicles = [
+    "g2-boat1", "g2-boat2", "g2-quad1", "g2-quad2", "g2-quad3",
+]
+leader = "g2-boat1"
+
+[groups.g3]
+vehicles = [
+    "g3-boat1", "g3-boat2", "g3-quad1", "g3-quad2", "g3-quad3",
+]
+leader = "g3-boat1"
+
+[regions.g1-sector]
+vertices_m = [[-660, -220], [-340, -220], [-340, 220], [-660, 220]]
+
+[regions.g1-boat-path]
+path_m = [[-460, -220], [-460, 20], [-420, 60], [-420, 220]]
+width_m = 40
+
+[regions.g1-quad-path]
+path_m = [[-500, -220], [-500, -20], [-535, 15], [-535, 220]]
+width_m = 40
+
+[regions.g1-visit]
+vertices_m = [[-425, 0], [-385, 0], [-385, 40], [-425, 40]]
+
+[regions.g1-survey]
+vertices_m = [[-615, -90], [-575, -90], [-575, -50], [-615, -50]]
+
+[regions.g1-base-a]
+vertices_m = [[-615, 40], [-575, 40], [-575, 80], [-615, 80]]
+
+[regions.g1-base-b]
+vertices_m = [[-615, 105], [-575, 105], [-575, 145], [-615, 145]]
+
+[regions.g2-sector]
+vertices_m = [[-160, -220], [160, -220], [160, 220], [-160, 220]]
+
+[regions.g2-boat-path]
+path_m = [[40, -220], [40, 20], [80, 60], [80, 220]]
+width_m = 40
+
+[regions.g2-quad-path]
+path_m = [[0, -220], [0, -20], [-35, 15], [-35, 220]]
+width_m = 40
+
+[regions.g2-visit]
+vertices_m = [[75, 0], [115, 0], [115, 40], [75, 40]]
+
+[regions.g2-survey]
+vertices_m = [[-115, -90], [-75, -90], [-75, -50], [-115, -50]]
+
+[regions.g2-base-a]
+vertices_m = [[-115, 40], [-75, 40], [-75, 80], [-115, 80]]
+
+[regions.g2-base-b]
+vertices_m = [[-115, 105], [-75, 105], [-75, 145], [-115, 145]]
+
+[regions.g3-sector]
+vertices_m = [[340, -220], [660, -220], [660, 220], [340, 220]]
+
+[regions.g3-boat-path]
+path_m = [[540, -220], [540, 20], [580, 60], [580, 220]]
+width_m = 40
+
+[regions.g3-quad-path]
+path_m = [[500, -220], [500, -20], [465, 15], [465, 220]]
+width_m = 40
+
+[regions.g3-visit]
+vertices_m = [[575, 0], [615, 0], [615, 40], [575, 40]]
+
+[regions.g3-survey]
+vertices_m = [[385, -90], [425, -90], [425, -50], [385, -50]]
+
+[regions.g3-base-a]
+vertices_m = [[385, 40], [425, 40], [425, 80], [385, 80]]
+
+[regions.g3-base-b]
+vertices_m = [[385, 105], [425, 105], [425, 145], [385, 145]]
+
+[[levels]]
+name = "safety"
+ranking = [
+    "keep-apart",
+    "g1-area", "g2-area", "g3-area",
+    "g1-battery", "g2-battery", "g3-battery",
+    "g1-altitude", "g2-altitude", "g3-altitude",
+]
+importance = [
+    "slightly",
+    "equal", "equal", "slightly",
+    "equal", "equal", "slightly",
+    "equal", "equal",
+]
+
+[[levels]]
+name = "mission"
+ranking = [
+    "g1-visit", "g2-visit", "g3-visit",
+    "g1-boat-path", "g2-boat-path", "g3-boat-path",
+    "g1-quad-path", "g2-quad-path", "g3-quad-path",
+    "g1-formation", "g2-formation", "g3-formation",
+]
+importance = [
+    "equal", "equal", "slightly",
+    "equal", "equal", "equal",
+    "equal", "equal", "slightly",
+    "equal", "equal",
+]
+
+[objectives.keep-apart]
+type = "keep_apart"
+scope = "mission"
+distance_m = 10
+
+[objectives.g1-area]
+type = "stay_inside"
+scope = "group"
+group = "g1"
+region = "g1-sector"
+
+[objectives.g1-battery]
+type = "respond"
+scope = "vehicle"
+vehicle = "g1-quad1"
+quantity = "battery"
+below = 14.0
+region = "g1-base-a"
+within_s = 60
+description = "Go to base A, or to base B after the survey point"
+
+[[objectives.g1-battery.rules]]
+after = "g1-survey"
+region = "g1-base-b"
+
+[objectives.g1-altitude]
+type = "keep_between"
+scope = "group"
+group = "g1"
+domain = "aerial"
+quantity = "altitude"
+min = 15
+max = 65
+
+[objectives.g1-visit]
+type = "reach"
+scope = "vehicle"
+vehicle = "g1-quad2"
+region = "g1-visit"
+not_before_s = 120
+deadline_s = 180
+
+[objectives.g1-boat-path]
+type = "stay_inside"
+scope = "vehicle"
+vehicle = "g1-boat2"
+region = "g1-boat-path"
+tolerance_s = 10
+
+[objectives.g1-quad-path]
+type = "stay_inside"
+scope = "vehicle"
+vehicle = "g1-quad3"
+region = "g1-quad-path"
+tolerance_s = 10
+
+[objectives.g1-formation]
+type = "formation"
+scope = "group"
+group = "g1"
+pairs = "leader"
+min_distance_m = 25
+max_distance_m = 185
+tolerance_s = 15
+
+[objectives.g2-area]
+type = "stay_inside"
+scope = "group"
+group = "g2"
+region = "g2-sector"
+
+[objectives.g2-battery]
+type = "respond"
+scope = "vehicle"
+vehicle = "g2-quad1"
+quantity = "battery"
+below = 14.0
+region = "g2-base-a"
+within_s = 60
+description = "Go to base A, or to base B after the survey point"
+
+[[objectives.g2-battery.rules]]
+after = "g2-survey"
+region = "g2-base-b"
+
+[objectives.g2-altitude]
+type = "keep_between"
+scope = "group"
+group = "g2"
+domain = "aerial"
+quantity = "altitude"
+min = 15
+max = 65
+
+[objectives.g2-visit]
+type = "reach"
+scope = "vehicle"
+vehicle = "g2-quad2"
+region = "g2-visit"
+not_before_s = 120
+deadline_s = 180
+
+[objectives.g2-boat-path]
+type = "stay_inside"
+scope = "vehicle"
+vehicle = "g2-boat2"
+region = "g2-boat-path"
+tolerance_s = 10
+
+[objectives.g2-quad-path]
+type = "stay_inside"
+scope = "vehicle"
+vehicle = "g2-quad3"
+region = "g2-quad-path"
+tolerance_s = 10
+
+[objectives.g2-formation]
+type = "formation"
+scope = "group"
+group = "g2"
+pairs = "leader"
+min_distance_m = 25
+max_distance_m = 185
+tolerance_s = 15
+
+[objectives.g3-area]
+type = "stay_inside"
+scope = "group"
+group = "g3"
+region = "g3-sector"
+
+[objectives.g3-battery]
+type = "respond"
+scope = "vehicle"
+vehicle = "g3-quad1"
+quantity = "battery"
+below = 14.0
+region = "g3-base-a"
+within_s = 60
+description = "Go to base A, or to base B after the survey point"
+
+[[objectives.g3-battery.rules]]
+after = "g3-survey"
+region = "g3-base-b"
+
+[objectives.g3-altitude]
+type = "keep_between"
+scope = "group"
+group = "g3"
+domain = "aerial"
+quantity = "altitude"
+min = 15
+max = 65
+
+[objectives.g3-visit]
+type = "reach"
+scope = "vehicle"
+vehicle = "g3-quad2"
+region = "g3-visit"
+not_before_s = 120
+deadline_s = 180
+
+[objectives.g3-boat-path]
+type = "stay_inside"
+scope = "vehicle"
+vehicle = "g3-boat2"
+region = "g3-boat-path"
+tolerance_s = 10
+
+[objectives.g3-quad-path]
+type = "stay_inside"
+scope = "vehicle"
+vehicle = "g3-quad3"
+region = "g3-quad-path"
+tolerance_s = 10
+
+[objectives.g3-formation]
+type = "formation"
+scope = "group"
+group = "g3"
+pairs = "leader"
+min_distance_m = 25
+max_distance_m = 185
+tolerance_s = 15
