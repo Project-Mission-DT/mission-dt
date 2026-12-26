@@ -1,0 +1,62 @@
+# Model check (package P4, load test): wind and current of the simulators.
+
+[experiment]
+id = "MODEL-CHECK"
+title = "Wind and current act on the simulated vehicles as configured"
+question = "Does the boat of the simulator drift with the configured current, and does the quadcopter lean against the configured wind?"
+trial = "experiments.model_check:model_check"
+
+[parameters]
+ready_s = 180.0
+watch_s = 30.0
+current_mps = 1.0
+wind_mps = 8.0
+
+[factors]
+domain = ["surface", "aerial"]
+condition = ["calm", "moving"]
+
+[methods]
+names = ["simulator"]
+
+[seeds]
+evaluation = [1]
+calibration = []
+
+[execution]
+pause_s = 2.0
+
+[analysis]
+rules = [
+    "In the condition \"moving\" the boat gets the water current current_mps and the quadcopter the wind wind_mps. Both flow to the north.",
+    "A boat with its motor stopped must drift with the current, with an error of at most 10%, or 0.05 m/s when that is larger.",
+    "A quadcopter in hover must stay within 3 m of its position. It must lean at most 2 degrees without wind, and at least 5 degrees in the wind.",
+    "The wind and the current enter the random conditions of X1 only if every case passes.",
+]
+
+[[metrics]]
+name = "failures"
+limit = 0.0
+description = "Expectations that were not met"
+
+[[metrics]]
+name = "drift_mps"
+unit = "m/s"
+better = "none"
+description = "Mean speed over ground while watched"
+
+[[metrics]]
+name = "lean_deg"
+unit = "degrees"
+better = "none"
+description = "Median lean angle while watched"
+
+[[metrics]]
+name = "moved_m"
+unit = "m"
+better = "none"
+description = "Largest distance from the first position while watched"
+
+[quick]
+parameters = { ready_s = 180.0, watch_s = 10.0 }
+factors = { domain = ["surface", "aerial"], condition = ["moving"] }

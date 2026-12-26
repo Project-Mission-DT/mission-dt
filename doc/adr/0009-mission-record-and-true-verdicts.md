@@ -50,6 +50,9 @@ part only.
   and the experiments report the short ones apart. The twin works in
   frames of 125 ms and calls an objective violated only when it fails
   during a whole frame, so it can never confirm a shorter violation.
+- **The depth of each violation is kept too** (added with ADR 0010). With
+  duration and depth, the experiments can tell a violation that the twin
+  could not confirm from one that it missed because messages were lost.
 - **What the record does not settle has no verdict:** a record that ends
   early, more than 0.1 s without a true state, or a signal without a
   true value.

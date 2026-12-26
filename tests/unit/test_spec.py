@@ -159,6 +159,8 @@ def test_load_spec_reports_missing_file(tmp_path: Path) -> None:
 def test_repository_specs_load(path: Path, quick: bool) -> None:
     spec = load_spec(path, quick=quick)
     assert spec.configurations()
+    if spec.id == "MODEL-CHECK":
+        pytest.importorskip("pymavlink")
     assert callable(load_trial_function(spec.trial))
 
 

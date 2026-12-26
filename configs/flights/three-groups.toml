@@ -1,0 +1,85 @@
+# Routes of configs/missions/three-groups.toml for simulated vehicles, in
+# metres east and north of the mission's origin. Each vehicle repeats its
+# route. The quadcopters of a group fly at three altitudes over the focus
+# area and the boats stay below them, so that no objective is violated.
+
+[routes.g1-boat1]
+points_m = [[-350, -15], [-320, -15], [-320, 15], [-350, 15]]
+
+[routes.g1-boat2]
+points_m = [[-280, -15], [-250, -15], [-250, 15], [-280, 15]]
+
+[routes.g1-quad1]
+altitude_m = 20
+points_m = [
+    [-270, 0], [-285, 26], [-315, 26],
+    [-330, 0], [-315, -26], [-285, -26],
+]
+
+[routes.g1-quad2]
+altitude_m = 35
+points_m = [
+    [-315, 26], [-330, 0], [-315, -26],
+    [-285, -26], [-270, 0], [-285, 26],
+]
+
+[routes.g1-quad3]
+altitude_m = 50
+points_m = [
+    [-315, -26], [-285, -26], [-270, 0],
+    [-285, 26], [-315, 26], [-330, 0],
+]
+
+[routes.g2-boat1]
+points_m = [[-50, -15], [-20, -15], [-20, 15], [-50, 15]]
+
+[routes.g2-boat2]
+points_m = [[20, -15], [50, -15], [50, 15], [20, 15]]
+
+[routes.g2-quad1]
+altitude_m = 20
+points_m = [
+    [30, 0], [15, 26], [-15, 26],
+    [-30, 0], [-15, -26], [15, -26],
+]
+
+[routes.g2-quad2]
+altitude_m = 35
+points_m = [
+    [-15, 26], [-30, 0], [-15, -26],
+    [15, -26], [30, 0], [15, 26],
+]
+
+[routes.g2-quad3]
+altitude_m = 50
+points_m = [
+    [-15, -26], [15, -26], [30, 0],
+    [15, 26], [-15, 26], [-30, 0],
+]
+
+[routes.g3-boat1]
+points_m = [[250, -15], [280, -15], [280, 15], [250, 15]]
+
+[routes.g3-boat2]
+points_m = [[320, -15], [350, -15], [350, 15], [320, 15]]
+
+[routes.g3-quad1]
+altitude_m = 20
+points_m = [
+    [330, 0], [315, 26], [285, 26],
+    [270, 0], [285, -26], [315, -26],
+]
+
+[routes.g3-quad2]
+altitude_m = 35
+points_m = [
+    [285, 26], [270, 0], [285, -26],
+    [315, -26], [330, 0], [315, 26],
+]
+
+[routes.g3-quad3]
+altitude_m = 50
+points_m = [
+    [285, -26], [315, -26], [330, 0],
+    [315, 26], [285, 26], [270, 0],
+]

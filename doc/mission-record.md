@@ -15,7 +15,8 @@ python -m mission_dt.record mission.mcap --judge
 The first command shows the vehicles, the number of messages and the
 largest gap in the true state. `--judge` also applies the objectives of
 the mission to the true state and lists every violation, with its
-vehicles, its start, its end and the time at which it became a fact.
+vehicles, its start, its end, the time at which it became a fact and its
+depth.
 
 The exit status is 0, or 2 when the file cannot be read or judged. A
 violated objective is a result, not an error.
@@ -109,6 +110,10 @@ seed. `doc/link-emulation.md` describes the configuration.
 - Every violation counts, also one of a few milliseconds. The report says
   when it is shorter than a frame of the twin (125 ms), because the twin
   cannot confirm it then.
+- The depth of a violation says how far the vehicle was from respecting
+  the objective, in metres or in the unit of the signal. It is measured
+  at steps of 5 to 20 ms. The twin confirms a violation only when it is
+  deeper than the uncertainty of the telemetry.
 - With a tolerance or a deadline, an instant is broken when its answer did
   not come in time. A vehicle that stays out for 5 s with a tolerance of
   3 s breaks the objective during the first 2 s of its departure, and this
