@@ -17,6 +17,16 @@ simulators go to `~/ardupilot-4.7.1/bin`, and the Python environment that
 runs them to `~/ardupilot-4.7.1/venv`. The variable `MDT_ARDUPILOT` gives
 another folder of simulators.
 
+Ubuntu 26.04 lets Mosquitto read its configuration only from
+`/etc/mosquitto` (AppArmor). If a flight stops with `the broker did not
+start` and `Unable to open config file`, add a rule for the folder of the
+repository, here `/home/me/mission-dt`:
+
+```bash
+echo "file /home/me/mission-dt/** rw," | sudo tee /etc/apparmor.d/local/mosquitto
+sudo apparmor_parser -r /etc/apparmor.d/mosquitto
+```
+
 ## Load test
 
 ```bash

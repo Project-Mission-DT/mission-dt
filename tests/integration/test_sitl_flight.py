@@ -153,6 +153,18 @@ def test_a_simulator_that_ends_stops_the_flight(
         fly(Flight(*files, folder=tmp_path / "flight", index=7))
 
 
+def test_a_broker_that_does_not_start_says_why(
+    files: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program = tmp_path / "programs" / "mosquitto"
+    program.parent.mkdir()
+    program.write_text("#!/bin/sh\necho no permission\nexit 1\n", "utf-8")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(program.parent), prepend=os.pathsep)
+    with pytest.raises(FlightError, match=r"broker .*: no permission"):
+        fly(Flight(*files, folder=tmp_path / "flight", index=9))
+
+
 def test_load_test_trial(
     fake_simulators: Path,
     files: tuple[Path, Path],

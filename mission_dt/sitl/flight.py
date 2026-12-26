@@ -98,6 +98,7 @@ class Broker:
     def __init__(self, host: str, folder: Path) -> None:
         self.host = host
         self.config = folder / "mosquitto.conf"
+        self.log = folder / "mosquitto.log"
         self._process: subprocess.Popen[bytes] | None = None
 
     def __enter__(self) -> Broker:
@@ -107,11 +108,12 @@ class Broker:
             "set_tcp_nodelay true\n",
             encoding="utf-8",
         )
-        self._process = subprocess.Popen(
-            ["mosquitto", "-c", str(self.config)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        with self.log.open("wb") as log:
+            self._process = subprocess.Popen(
+                ["mosquitto", "-c", str(self.config)],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
         for _ in range(100):
             if self._process.poll() is not None:
                 break
@@ -121,7 +123,11 @@ class Broker:
             except OSError:
                 time.sleep(0.1)
         self.stop()
-        raise FlightError(f"the broker did not start on {self.host}")
+        text = self.log.read_text(encoding="utf-8", errors="replace")
+        last = " | ".join(text.strip().splitlines()[-3:])
+        raise FlightError(
+            f"the broker did not start on {self.host}: {last or 'no output'}"
+        )
 
     def __exit__(
         self,
