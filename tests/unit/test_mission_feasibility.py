@@ -78,6 +78,15 @@ def test_examples_of_the_repository_are_ready(path: Path) -> None:
     assert check_mission(load_mission(path)) == ()
 
 
+def test_early_arrival_asks_for_no_room_inside(data: Data) -> None:
+    """To stay out of a small region before a time is always possible."""
+    visit = data["objectives"]["reach-last-waypoint"]
+    data["regions"]["last_waypoint"] = _square(12)
+    early = check_mission(parse_mission(data))
+    del visit["not_before_s"]
+    assert early == check_mission(parse_mission(data))
+
+
 def _square(size: float) -> dict[str, list[list[float]]]:
     return {"vertices_m": [[0, 0], [size, 0], [size, size], [0, size]]}
 

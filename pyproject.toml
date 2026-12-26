@@ -115,6 +115,7 @@ files = [
     "experiments/link_check.py",
     "experiments/load_test.py",
     "experiments/model_check.py",
+    "experiments/x1",
 ]
 strict = true
 warn_unreachable = true

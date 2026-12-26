@@ -26,7 +26,7 @@ import threading
 import time
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -40,7 +40,8 @@ from ..record.__main__ import judge_record
 from ..record.reader import load_record
 from ..record.recorder import MissionRecorder
 from . import GO, READY, RECORD, RESULT, measure
-from .plan import Route, load_routes
+from .limits import observe_all
+from .plan import SURFACE, Route, TimedTrack, load_routes
 from .simulators import Simulators, SimVehicle
 from .vehicle import RouteVehicle
 
@@ -155,7 +156,7 @@ class _Crew:
     def __init__(
         self,
         vehicles: Sequence[SimVehicle],
-        routes: Mapping[str, Route],
+        routes: Mapping[str, Route | TimedTrack],
         host: str,
         recorder: MissionRecorder,
     ) -> None:
@@ -223,7 +224,9 @@ class _Crew:
 
 
 def sim_vehicles(
-    mission: MissionSpec, routes: Mapping[str, Route], flight: Flight
+    mission: MissionSpec,
+    routes: Mapping[str, Route | TimedTrack],
+    flight: Flight,
 ) -> list[SimVehicle]:
     """Place each vehicle at the start of its route, with its instance."""
     first = flight.index * len(mission.vehicles)
@@ -284,7 +287,7 @@ def fly(
             pids = [*simulators.pids.values()]
             before = _cpu(pids, broker.pid)
             for adapter in crew.adapters.values():
-                adapter.follow()
+                adapter.follow(t0)
             goals = {
                 name: (*route.points_deg[0], route.altitude_m)
                 for name, route in routes.items()
@@ -323,7 +326,9 @@ def _results(
     frames_ms = [x * 1e3 for x in core.frame_compute]
     latency_ms = [x * 1e3 for x in core.msg_latencies]
     path = flight.folder / RECORD
-    truths = judge_record(load_record(path))
+    record = load_record(path)
+    truths = judge_record(record)
+    observed = observe_all(record, mission)
     return {
         "mission": mission.id,
         "index": flight.index,
@@ -343,6 +348,10 @@ def _results(
                 ),
                 "points_reached": a.points_reached,
                 "rejected": a.truth_rejected,
+                "observed": asdict(observed[name]),
+                "over_limits": observed[name].over(
+                    mission.vehicles[name].limits, a.domain == SURFACE
+                ),
             }
             for name, a in adapters.items()
         },
@@ -363,6 +372,7 @@ def _results(
                 "met": truth.met,
                 "reason": truth.reason,
                 "violations": len(truth.violations),
+                "when": [asdict(v) for v in truth.violations],
             }
             for name, truth in truths.items()
         },
