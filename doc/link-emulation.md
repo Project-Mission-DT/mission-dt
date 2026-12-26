@@ -77,7 +77,7 @@ age_ms = 300.0
 
 [[parameters.faults]]
 vehicle = 3
-kind = "frozen"         # repeats its state, with new seq and t_pub
+kind = "frozen"         # a program sends the last sample again
 start_s = 2.5
 
 [[parameters.faults]]
@@ -86,6 +86,12 @@ kind = "silent"         # sends nothing
 start_s = 4.0
 end_s = 6.0
 ```
+
+Two faults repeat the state that the vehicle reported when they began,
+with new `seq` and `t_pub`. With `frozen`, the time of the measurement
+(`t_meas`) stands still, so the receiver can see that the data is old.
+With `kind = "stuck"`, the sensor repeats its value while its clock runs:
+`t_meas` advances and the receiver cannot see the fault (ADR 0009).
 
 A trace replays a measured link (package P15):
 
@@ -124,11 +130,12 @@ message that passed through a link while its vehicle ran:
 | `t_rel_s` | the same, in seconds from the start of the trial |
 | `delivered` | 1 or 0 |
 | `cause` | `delivered`, `loss`, `outage`, `partition`, `silent` or `trace_end` |
-| `fault` | fault of the vehicle at that moment: `late`, `frozen`, `silent` or empty |
+| `fault` | fault of the vehicle at that moment: `late`, `frozen`, `stuck`, `silent` or empty |
 | `delay_ms` | planned delay of a delivered message |
 | `t_deliver` | when the link handed the message over (Unix time, s) |
 
-The record is the input of the oracle of package P4.
+The links and faults can also be applied to a finished record of a
+mission, without running it again (`doc/mission-record.md`).
 
 ## Link check
 

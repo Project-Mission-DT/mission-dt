@@ -281,9 +281,9 @@ def test_silent_and_late_faults_and_the_frozen_window() -> None:
     out: list[int] = []
     clock.t = 102.5
     assert not vl.send_up(1, lambda: out.append(1))
-    assert not vl.frozen()
+    assert vl.plan_up(1, 2.5)[1] == "silent"
     clock.t = 105.5
-    assert vl.frozen()
+    assert vl.plan_up(3, 5.5)[1] == "late"
     assert vl.send_up(2, lambda: out.append(2))  # late: on its way
     assert vl.close()
     assert out == [2]
@@ -512,3 +512,34 @@ def test_link_config_defaults_are_inactive() -> None:
     assert not LinkConfig().active
     assert not LinkProfile().active
     assert not LinkProfile().delays
+
+
+def body(seq: int, t: float) -> dict:
+    return {"seq": seq, "t_pub": t, "t_meas": t - 0.001, "gps": [seq, 0, 0]}
+
+
+@pytest.mark.parametrize(
+    ("kind", "measured"), [("frozen", [1.999] * 2), ("stuck", [1.999, 2.999])]
+)
+def test_repeated_states_differ_in_the_measurement_time(
+    kind: str, measured: list[float]
+) -> None:
+    """A repeated sample keeps its time; a stuck sensor does not (D59)."""
+    vl = vehicle(faults=(Fault(0, kind, Window(2.0, 4.0)),))
+    vl.start(0.0)
+    before = vl.reported(body(1, 1.0))
+    held = [vl.reported(body(2, 2.0)), vl.reported(body(3, 3.0))]
+    after = vl.reported(body(4, 4.0))
+    assert before == body(1, 1.0)
+    assert after == body(4, 4.0)
+    assert [b["gps"][0] for b in held] == [2, 2]
+    assert [(b["seq"], b["t_pub"]) for b in held] == [(2, 2.0), (3, 3.0)]
+    assert [b["t_meas"] for b in held] == pytest.approx(measured)
+    assert vl.plan_up(2, 2.0)[1] == kind
+
+
+def test_the_sending_time_can_be_given() -> None:
+    vl = vehicle(clock=FakeClock(100.0))
+    vl.start(100.0)
+    assert vl.send_up(1, lambda: None, now=101.5)
+    assert vl.rows()[0][3:5] == [101.5, 1.5]

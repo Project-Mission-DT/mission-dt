@@ -18,7 +18,8 @@ partition, an outage, the loss model, then the delay (plus the age of a
 late fault). Messages with a positive delay are handed over by one
 delivery thread per vehicle (decision D53); with every delay at zero no
 thread is created. Every message leaves a row in the link record
-(:func:`records_csv`), the input of the oracle of package P4.
+(:func:`records_csv`). The same fates can be applied to a finished record
+of a mission (:mod:`mission_dt.record.received`).
 
 The configuration lives in the experiment specification, under
 ``[parameters.link]`` and ``[[parameters.faults]]``; a parameter or
@@ -58,8 +59,9 @@ LOSS_KINDS = (LOSS_NONE, LOSS_BERNOULLI, LOSS_GILBERT_ELLIOTT, LOSS_TRACE)
 
 FAULT_LATE = "late"
 FAULT_FROZEN = "frozen"
+FAULT_STUCK = "stuck"
 FAULT_SILENT = "silent"
-FAULT_KINDS = (FAULT_LATE, FAULT_FROZEN, FAULT_SILENT)
+FAULT_KINDS = (FAULT_LATE, FAULT_FROZEN, FAULT_STUCK, FAULT_SILENT)
 
 DELIVERED = "delivered"
 CAUSE_SILENT = "silent"
@@ -184,9 +186,12 @@ class Partition:
 class Fault:
     """A fault of one vehicle (index from 0) during a window.
 
-    ``late``: its telemetry arrives ``age_ms`` later; ``frozen``: it keeps
-    sending the state it had when the fault began, with new ``seq`` and
-    ``t_pub``; ``silent``: it sends nothing.
+    ``late``: its telemetry arrives ``age_ms`` later; ``silent``: it sends
+    nothing. Two faults repeat the state reported when they began, with
+    new ``seq`` and ``t_pub`` (decision D59). ``frozen``: a program sends
+    the last sample again, so the measurement time ``t_meas`` stands
+    still. ``stuck``: the sensor repeats its value while its clock runs,
+    so ``t_meas`` advances and the receiver cannot see the fault.
     """
 
     vehicle: int
@@ -449,6 +454,7 @@ class VehicleLink:
         self._closed = False
         self._line: DelayLine | None = None
         self._start_lock = threading.Lock()
+        self._held: dict[str, Any] | None = None
 
     @property
     def delivery_thread(self) -> bool:
@@ -488,6 +494,10 @@ class VehicleLink:
             if self._line is None and self.delays:
                 self._line = DelayLine(f"link-{self.vehicle}")
 
+    def set_origin(self, t0: float) -> None:
+        """Set the start of the trial only; nothing will be handed over."""
+        self._t0 = t0
+
     def t_rel(self, now: float) -> float:
         """Seconds from the start of the trial to ``now``."""
         if self._t0 is None:
@@ -502,22 +512,30 @@ class VehicleLink:
             if f.kind == kind and f.window.contains(t_rel)
         ]
 
-    def frozen(self, now: float | None = None) -> bool:
-        """Tell whether a frozen fault holds the vehicle's reported state."""
-        if not self.faults:
-            return False
-        t = self.t_rel(self._clock() if now is None else now)
-        return bool(self._active_faults(FAULT_FROZEN, t))
+    def reported(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Telemetry the vehicle sends in place of what it measured.
 
-    def send_up(self, index: int, deliver: Callable[[], None]) -> bool:
-        """Pass telemetry message ``index``; ``deliver`` publishes it.
-
-        Returns True when the message is delivered or on its way.
+        Called once per message, in order. Only a frozen or a stuck fault
+        changes the message (see :class:`Fault`).
         """
-        if self._closed:
-            return False
-        now = self._clock()
-        t_rel = self.t_rel(now)
+        if not self.faults:
+            return body
+        t_rel = self.t_rel(float(body["t_pub"]))
+        stuck = self._active_faults(FAULT_STUCK, t_rel)
+        if not stuck and not self._active_faults(FAULT_FROZEN, t_rel):
+            self._held = None
+            return body
+        if self._held is None:
+            self._held = body
+        fresh = ["t_pub", "seq"] + (["t_meas"] if stuck else [])
+        return {**self._held, **{key: body[key] for key in fresh}}
+
+    def plan_up(self, index: int, t_rel: float) -> tuple[Fate, str]:
+        """Fate of telemetry message ``index`` and the fault behind it.
+
+        Used when the vehicle sends the message, and again when the links
+        are applied to a finished record (:mod:`mission_dt.record`).
+        """
         silent = bool(self._active_faults(FAULT_SILENT, t_rel))
         late = self._active_faults(FAULT_LATE, t_rel)
         extra = sum(f.age_ms for f in late)
@@ -526,10 +544,31 @@ class VehicleLink:
             fault = FAULT_SILENT
         elif late:
             fault = FAULT_LATE
+        elif self._active_faults(FAULT_STUCK, t_rel):
+            fault = FAULT_STUCK
         elif self._active_faults(FAULT_FROZEN, t_rel):
             fault = FAULT_FROZEN
         else:
             fault = ""
+        return fate, fault
+
+    def send_up(
+        self,
+        index: int,
+        deliver: Callable[[], None],
+        now: float | None = None,
+    ) -> bool:
+        """Pass telemetry message ``index``; ``deliver`` publishes it.
+
+        ``now`` is the sending time, by default the clock. Returns True
+        when the message is delivered or on its way.
+        """
+        if self._closed:
+            return False
+        if now is None:
+            now = self._clock()
+        t_rel = self.t_rel(now)
+        fate, fault = self.plan_up(index, t_rel)
         row = self.up.record(index, now, t_rel, fate, fault)
         return self._dispatch(self.up, fate, row, deliver)
 
