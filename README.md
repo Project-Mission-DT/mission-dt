@@ -473,6 +473,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `doc/load-test.md` | Simulated flights with ArduPilot: preparation, load test, routes and tracks |
 | `doc/x1.md` | Experiment X1: its mission, its flights, the ranges of its random draws and how to run it |
 | `doc/mission-record.md` | Record of a mission, links over a record and true verdicts |
+| `doc/verdicts.md` | Verdicts of the objectives while the mission runs, and how the flights of X1 are judged |
 | `pyproject.toml` | Project metadata, dependencies and tool settings |
 | `constraints/` | Frozen package versions of the reference machine |
 | `scripts/` | Measurement sessions on the reference machine: `run_sessions.ps1` (Windows, a batch of sessions), `run_session.sh` and `finish_batch.sh` (WSL2); `hooks/pre-commit` refuses unpublished results |

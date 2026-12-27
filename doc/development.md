@@ -132,6 +132,13 @@ change. `doc/load-test.md` describes both and how to fly one mission.
 sessions and goes on after an interruption (ADR 0011). `doc/x1.md`
 describes the flights and the ranges of their random draws.
 
+### Verdicts
+
+`mission_dt/monitor` says during a mission which objectives hold, are
+violated or are not known (ADR 0012). `python -m experiments.x1.evaluate`
+judges the flights of X1 with it and with three simpler methods.
+`doc/verdicts.md` describes both.
+
 ### X0 after every package
 
 X0 runs the Paper 1 experiments E1 to E4 on the current core
