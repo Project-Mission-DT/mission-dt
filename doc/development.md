@@ -135,7 +135,8 @@ describes the flights and the ranges of their random draws.
 ### Verdicts
 
 `mission_dt/monitor` says during a mission which objectives hold, are
-violated or are not known (ADR 0012). `python -m experiments.x1.evaluate`
+violated or are not known (ADR 0012), and how likely the unknown ones are
+to be met (ADR 0013). `python -m experiments.x1.evaluate`
 judges the flights of X1 with it and with three simpler methods.
 `doc/verdicts.md` describes both.
 

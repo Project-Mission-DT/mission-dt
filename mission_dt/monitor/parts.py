@@ -31,6 +31,8 @@ class Part:
         self.inside = frozenset(self.window)
         self.verdict = UNKNOWN
         self.failures: set[int] = set()
+        self.vehicles: tuple[str, ...] = ()
+        """Vehicles that the part is about."""
 
     def update(self, closed: int) -> None:
         """Take in the news of the conditions."""
@@ -57,7 +59,7 @@ class AlwaysPart(Part):
         foresee: bool = True,
     ) -> None:
         super().__init__(formula, cells, foresee=foresee)
-        self.track = track
+        self.track, self.vehicles = track, track.vehicles
         self._reader = Reader(track)
         self._confirmed = 0
 
@@ -103,7 +105,7 @@ class EventuallyPart(Part):
         foresee: bool = True,
     ) -> None:
         super().__init__(formula, cells, foresee=foresee)
-        self.track = track
+        self.track, self.vehicles = track, track.vehicles
         self._reader = Reader(track)
         self._failed = 0
 
@@ -166,6 +168,7 @@ class RespondPart(Part):
         super().__init__(formula, cells, foresee=foresee)
         self.within_s = formula.within_s
         self.trigger, self.response = trigger, response
+        self.vehicles = trigger.vehicles + response.vehicles
         self.answers: dict[int, int] = {}
         self._triggers = Reader(trigger)
         self._responses = Reader(response)
@@ -240,12 +243,12 @@ class RespondPart(Part):
 
     def now(self, j: int) -> int | None:
         """Verdict of the instants whose time to answer ends in the cell."""
-        k = self._due(j)
+        k = self.due(j)
         return self.answers.get(k, UNKNOWN) if k in self.inside else None
 
     def why(self, j: int) -> Reason:
         """Tell why it is not known whether the answer came."""
-        k = self._due(j)
+        k = self.due(j)
         found = {
             self.response.why(i)
             for i in range(k, j + 1)
@@ -255,9 +258,14 @@ class RespondPart(Part):
             found.add(self.trigger.why(k))
         return min(found, default=Reason.NEAR_LIMIT)
 
-    def _due(self, j: int) -> int:
+    def due(self, j: int) -> int:
         """Cell with the instants whose deadline falls in cell ``j``."""
         middle = sum(self.cells.bounds(j)) / 2 - self.within_s
+        return bisect.bisect_right(self.cells.edges, middle) - 1
+
+    def deadline(self, k: int) -> int:
+        """Cell in which the time to answer cell ``k`` ends."""
+        middle = sum(self.cells.bounds(k)) / 2 + self.within_s
         return bisect.bisect_right(self.cells.edges, middle) - 1
 
     def _settle(self, j: int, verdict: int) -> None:

@@ -114,7 +114,7 @@ class Monitor:
             for name, objective in mission.objectives.items()
         }
         self.cells = _cells(mission, formulas.values(), frame_s)
-        self.closed = 0
+        self.closed = self.frames = 0
         self.atoms: dict[Condition, AtomTrack] = {}
         self.befores: dict[Condition, BeforeTrack] = {}
         self.combined: dict[Condition, CombinedTrack] = {}
@@ -137,6 +137,7 @@ class Monitor:
 
         Times are seconds from the start of the mission.
         """
+        self.frames += 1
         self.fleet.forget()
         stretches: dict[str, list[tuple[float, float]]] = {}
         for vehicle, report in reports:
@@ -210,7 +211,7 @@ class Monitor:
             for j in part.window:
                 if j >= self.closed:
                     break
-                reading = _settled(part, j, self.closed)
+                reading = settled(part, j, self.closed)
                 if reading == UNKNOWN:
                     start, stop = self.cells.bounds(j)
                     unknown_s += stop - start
@@ -223,7 +224,7 @@ class Monitor:
         """Tell whether no alarm touched the time that the verdict covers."""
         for part in self.parts[name]:
             spans = [
-                s for v in _vehicles(part) for s in self.doubtful.get(v, ())
+                s for v in part.vehicles for s in self.doubtful.get(v, ())
             ]
             edges = self.cells.edges
             if any(
@@ -309,14 +310,7 @@ def _cells(
     return Cells(max(ends), cuts, frame_s)
 
 
-def _vehicles(part: Part) -> tuple[str, ...]:
-    if isinstance(part, RespondPart):
-        return part.trigger.vehicles + part.response.vehicles
-    assert isinstance(part, AlwaysPart | EventuallyPart)
-    return part.track.vehicles
-
-
-def _settled(part: Part, j: int, closed: int) -> int | None:
+def settled(part: Part, j: int, closed: int) -> int | None:
     """Verdict about cell ``j`` of the window, None while time is left."""
     match part:
         case AlwaysPart():

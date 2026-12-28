@@ -96,6 +96,12 @@ class Itinerary:
             where = x, y, z
         return where
 
+    def announced(self, t: float) -> Itinerary:
+        """Keep only the moves that had started by ``t``."""
+        known = Itinerary(self.first)
+        known._moves = [move for move in self._moves if move.start <= t]
+        return known
+
     def seconds(self, aim: Aim, start: float, speeds: Speeds) -> float:
         """Time that a move to ``aim`` needs when it starts at ``start``."""
         a, b = self.place(start), aim(start)

@@ -35,9 +35,12 @@ PRECISE_M = 0.5
 CLOCK_ERROR_S = 0.1
 RECEIVER_CEP_M = 2.5
 RECEIVER_LIMIT_M = 8.0
-RECEIVER_MEMORY_S = 30.0
+RECEIVER_MEMORY_S = 60.0
+FAST_MEMORY_S = 15.0
+SLOW_MEMORY_S = 1259.0
 """The error of a receiver changes slowly: its correlation falls to 1/e in
-this time."""
+this time. Published times go from seconds to minutes, so the condition is
+judged again with a short and with a long one (decision D193)."""
 
 EARLIEST_S = 5.0
 """An outage starts after some messages arrived."""
@@ -49,7 +52,10 @@ class Condition:
 
     ``outage_s`` is the length of the outage of each group. ``rate`` makes
     the declared speeds this share of the largest ones seen in the
-    calibration flights, so that the assumptions fail.
+    calibration flights, so that the assumptions fail. ``receiver_s`` is
+    the time in which the error of a receiver loses its memory, and
+    ``extra`` marks a condition that repeats another one with other values:
+    it is reported, but it is not part of the tests of the plan.
     """
 
     name: str
@@ -57,14 +63,15 @@ class Condition:
     outage_s: float = 0.0
     precise: bool = False
     clock_error: bool = False
-    receiver: bool = False
+    receiver_s: float | None = None
+    extra: bool = False
     rate: float | None = None
     methods: tuple[str, ...] = METHODS
 
     @property
     def assumptions_hold(self) -> bool:
         """Tell whether theorem T1 promises that no verdict is wrong."""
-        return self.rate is None and not self.receiver
+        return self.rate is None and self.receiver_s is None
 
 
 _LINKS = (
@@ -83,7 +90,7 @@ MAIN = "outage-5"
 CONDITIONS = (
     *(Condition(name, loss, outage) for name, loss, outage in _LINKS),
     Condition("clock-error", 0.1, 5.0, clock_error=True, methods=(TWIN,)),
-    Condition("receiver", 0.1, 5.0, receiver=True),
+    Condition("receiver", 0.1, 5.0, receiver_s=RECEIVER_MEMORY_S),
     Condition("rates-75", 0.1, 5.0, rate=0.75, methods=(TWIN,)),
     Condition("rates-50", 0.1, 5.0, rate=0.50, methods=(TWIN,)),
     *(
@@ -92,9 +99,12 @@ CONDITIONS = (
         )
         for name, loss, outage in _LINKS
     ),
+    Condition("receiver-fast", 0.1, 5.0, receiver_s=FAST_MEMORY_S, extra=True),
+    Condition("receiver-slow", 0.1, 5.0, receiver_s=SLOW_MEMORY_S, extra=True),
 )
-"""The 13 conditions of the plan, and the nine of the links again with the
-second precision, which decision D187 added after the plan was frozen."""
+"""The 13 conditions of the plan. The others were added after the plan was
+frozen and before any result was seen: the nine of the links again with the
+second precision (D187), and the receiver with two other times (D193)."""
 
 Content = Mapping[str, Any]
 
@@ -181,7 +191,7 @@ def mission_for(
             )
         if condition.clock_error:
             limits = replace(limits, clock_error_s=CLOCK_ERROR_S)
-        if condition.receiver:
+        if condition.receiver_s is not None:
             limits = replace(limits, position_error_m=RECEIVER_LIMIT_M)
         if condition.rate is not None:
             if largest is None:
@@ -222,13 +232,15 @@ def errors_of(
             return replace(report, tau=report.tau + shifts[vehicle])
 
         return shift
-    if condition.receiver:
+    if condition.receiver_s is not None:
+        memory_s = condition.receiver_s
         receivers: dict[str, _Receiver] = {}
 
         def misplace(vehicle: str, report: Report) -> Report:
             if vehicle not in receivers:
                 receivers[vehicle] = _Receiver(
-                    derive(f"{flight_seed:x}", f"receiver/{vehicle}")
+                    derive(f"{flight_seed:x}", f"receiver/{vehicle}"),
+                    memory_s,
                 )
             east, north = receivers[vehicle].error(report.tau)
             return replace(
@@ -247,11 +259,11 @@ class _Receiver:
     messages arrived.
     """
 
-    def __init__(self, seed: int) -> None:
+    def __init__(self, seed: int, memory_s: float) -> None:
         self._draw = Random(seed).random
         # Half of the readings of two equal normal axes fall in the CEP.
         self._sigma = RECEIVER_CEP_M / math.sqrt(2 * math.log(2))
-        self._keep = math.exp(-1 / RECEIVER_MEMORY_S)
+        self._keep = math.exp(-1 / memory_s)
         self._first = -60
         self._errors = [(self._new(), self._new())]
 

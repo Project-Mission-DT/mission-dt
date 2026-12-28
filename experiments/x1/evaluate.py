@@ -1,12 +1,15 @@
 """Judges the flights of X1 by every method, under every condition.
 
+    python -m experiments.x1.evaluate calibrate D:/Temp/mission-dt-x1-main out
     python -m experiments.x1.evaluate run D:/Temp/mission-dt-x1-main out
     python -m experiments.x1.evaluate report out
 
-``run`` reads the records and the results of a campaign and writes one
-file for each flight, at once, so an interrupted run goes on from there.
-``report`` reads those files only. The flights are judged side by side,
-one process each: nothing here measures time that matters.
+``calibrate`` learns the confidence from the calibration flights, and
+``run`` judges every flight with it. Both read the records and the results
+of a campaign and write one file for each flight, at once, so an
+interrupted run goes on from there. ``report`` reads those files only. The
+flights are judged side by side, one process each: nothing here measures
+time that matters.
 """
 
 from __future__ import annotations
@@ -18,15 +21,18 @@ import json
 import os
 import sys
 import tomllib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from mission_dt.mission import parse_mission
 from mission_dt.mission.objectives import vehicles_of
+from mission_dt.mission.spec import MissionSpec
 from mission_dt.monitor import FAILS
+from mission_dt.monitor.calibration import from_content, to_content
 from mission_dt.monitor.methods import TWIN, monitor_of
 from mission_dt.monitor.replay import (
     PartTruth,
@@ -37,9 +43,22 @@ from mission_dt.monitor.replay import (
     truth_of,
     wrong_verdicts,
 )
-from mission_dt.record.reader import load_record
+from mission_dt.record.reader import MissionRecord, load_record
 from mission_dt.record.received import received
 
+from .chances import (
+    MAIN,
+    Case,
+    Learned,
+    Watch,
+    counts_of,
+    join_deviations,
+    learn,
+    measure,
+    models_of,
+    score_cases,
+    sensor_of,
+)
 from .conditions import (
     CONDITIONS,
     Condition,
@@ -150,8 +169,13 @@ def judge_flight(
     record_path: Path,
     largest: Mapping[str, Mapping[str, float]],
     conditions: Sequence[Condition] = CONDITIONS,
+    learned: Learned | None = None,
 ) -> dict[str, Any]:
-    """Judge one flight by every method under every condition."""
+    """Judge one flight by every method under every condition.
+
+    With ``learned``, the unknown verdicts of the twin also get their
+    confidence, and its errors are added up.
+    """
     record = load_record(record_path)
     declared = parse_mission(tomllib.loads(record.mission_text))
     truth = truth_of(declared, record.truth, record.t0)
@@ -169,15 +193,27 @@ def judge_flight(
             for group, start in starts.items()
         }
         mission = mission_for(condition, declared, largest)
+        sensor = sensor_of(condition)
         for method in condition.methods:
+            monitor, watch = monitor_of(method, mission), None
+            if learned is not None and sensor and method == TWIN:
+                models = models_of(condition, mission, learned, content)
+                watch = Watch(monitor, models, truth)
             timeline = replay(
                 messages,
                 mission,
-                monitor_of(method, mission),
+                monitor,
                 record.t0,
                 change=errors_of(condition, seed),
                 reasons=method == TWIN,
+                watch=watch,
             )
+            chances = None
+            if watch is not None:
+                assert learned is not None
+                assert sensor is not None
+                watch.finish()
+                chances = score_cases(watch.cases, learned, sensor)
             wrong = wrong_verdicts(timeline, truth)
             whole = score(timeline, truth)
             inside = {
@@ -200,6 +236,7 @@ def judge_flight(
                     "reasons": _reasons(timeline),
                     "alarm": sorted(timeline.monitor.doubtful),
                     "outages": windows,
+                    "confidence": chances,
                 }
             )
     return {
@@ -247,58 +284,228 @@ def _joined(spans: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
     return joined
 
 
+# --------------------------------------------------------------- learning
+def cases_of(
+    content: Content,
+    record: MissionRecord,
+    declared: MissionSpec,
+    learned: Learned,
+    conditions: Sequence[Condition] | None = None,
+) -> dict[str, list[Case]]:
+    """Read the confidence of one calibration flight, by position error.
+
+    ``learned`` must come from other flights.
+    """
+    truth = truth_of(declared, record.truth, record.t0)
+    if truth is None:
+        raise ValueError("the true state has a hole")
+    seed = int(content["flight"]["seed"])
+    found: dict[str, list[Case]] = {}
+    for condition in conditions or MAIN:
+        sensor = sensor_of(condition)
+        assert sensor is not None
+        mission = mission_for(condition, declared, {})
+        monitor = monitor_of(TWIN, mission)
+        models = models_of(condition, mission, learned, content)
+        watch = Watch(monitor, models, truth)
+        replay(
+            received(record, link_of(condition, content), seed),
+            mission,
+            monitor,
+            record.t0,
+            change=errors_of(condition, seed),
+            watch=watch,
+        )
+        watch.finish()
+        found.setdefault(sensor, []).extend(watch.cases)
+    return found
+
+
 # --------------------------------------------------------------- command
-def _one(job: tuple[Path, Path, Path, dict[str, dict[str, float]]]) -> str:
-    result, record, target, largest = job
-    name = target.name.removesuffix(".json.gz")
+Job = tuple[Path, Path, Path]
+"""Results, record and file to write."""
+
+
+def _name(path: Path) -> str:
+    return path.name.removesuffix(".json.gz")
+
+
+def _opened(job: Job) -> tuple[Content, MissionRecord, MissionSpec]:
+    record = load_record(job[1])
+    declared = parse_mission(tomllib.loads(record.mission_text))
+    return read_json(job[0]), record, declared
+
+
+def _measure(job: Job) -> str:
+    """Write the deviations of one calibration flight."""
+    content, record, declared = _opened(job)
+    # The limits play no part in the deviations, but their signals do.
+    found = measure(content, record, mission_for(MAIN[0], declared, {}))
+    write_json(
+        job[2],
+        {
+            "code": code_digest(),
+            "deviations": {k: to_content(d) for k, d in found.items()},
+        },
+    )
+    return _name(job[2])
+
+
+@lru_cache(maxsize=1)
+def _all_deviations(folder: Path) -> Learned:
+    parts = [
+        {k: from_content(d) for k, d in read_json(path)["deviations"].items()}
+        for path in sorted(folder.glob("*.json.gz"))
+    ]
+    return Learned(join_deviations(parts))
+
+
+def _count(job: Job) -> str:
+    """Write what the others say about one calibration flight."""
+    content, record, declared = _opened(job)
+    folder = job[2].parents[1] / "deviations"
+    others = _all_deviations(folder).without(str(content["flight"]["id"]))
+    cases = cases_of(content, record, declared, others)
+    write_json(
+        job[2],
+        {
+            "code": code_digest(),
+            "counts": {k: counts_of(found) for k, found in cases.items()},
+        },
+    )
+    return _name(job[2])
+
+
+@lru_cache(maxsize=1)
+def _learned(path: Path) -> Learned:
+    return Learned.of(read_json(path))
+
+
+def _judge(job: Job) -> str:
+    """Write the verdicts of one flight.
+
+    The calibration flights get no confidence: they taught it.
+    """
+    result = read_json(job[0])
+    path = job[2].parent / LEARNED
+    taught = result["flight"]["block"] == CALIBRATION
+    write_json(
+        job[2],
+        judge_flight(
+            result,
+            job[1],
+            read_json(job[2].parent / SPEEDS_FILE),
+            learned=None if taught else _learned(path),
+        ),
+    )
+    return _name(job[2])
+
+
+def _guarded(task: tuple[Callable[[Job], str], Job]) -> str:
+    work, job = task
     try:
-        judged = judge_flight(read_json(result), record, largest)
+        return work(job)
     except (ValueError, OSError) as exc:
-        return f"{name} was not judged: {exc}"
-    write_json(target, judged)
-    return name
+        return f"{_name(job[2])} FAILED: {exc}"
 
 
-def run(campaign: Path, out: Path, jobs: int, only: str | None = None) -> int:
-    """Judge every flight of a campaign that has no file yet."""
-    results = sorted((campaign / "results").glob("*.json.gz"))
-    if not results:
-        print(f"no results in {campaign}", file=sys.stderr)
-        return 2
-    largest = largest_speeds(read_json(p) for p in results)
+def _each(
+    work: Callable[[Job], str],
+    campaign: Path,
+    out: Path,
+    jobs: int,
+    only: str | None,
+) -> int:
+    """Do the work of every flight that has no file yet; count the bad."""
     out.mkdir(parents=True, exist_ok=True)
-    digest, waiting = code_digest(), []
-    for path in results:
-        name = path.name.removesuffix(".json.gz")
+    digest, waiting, bad = code_digest(), [], 0
+    for path in sorted((campaign / "results").glob("*.json.gz")):
+        name, target = _name(path), out / path.name
         if only and not name.startswith(only):
             continue
-        target = out / path.name
         if target.exists() and read_json(target)["code"] == digest:
             continue
         record = campaign / "records" / f"{name}.mcap"
         if not record.exists():
             print(f"{name}: the record is missing", file=sys.stderr)
+            bad += 1
             continue
-        waiting.append((path, record, target, largest))
-    print(f"{len(waiting)} flights to judge, {jobs} at a time", flush=True)
+        waiting.append((work, (path, record, target)))
+    print(f"{len(waiting)} flights, {jobs} at a time", flush=True)
     with ProcessPoolExecutor(jobs, max_tasks_per_child=8) as pool:
-        for i, name in enumerate(pool.map(_one, waiting), start=1):
+        for i, name in enumerate(pool.map(_guarded, waiting), start=1):
+            bad += "FAILED" in name
             print(f"{i} of {len(waiting)}: {name}", flush=True)
+    return bad
+
+
+LEARNED = "calibration/learned.json.gz"
+SPEEDS_FILE = "calibration/speeds.json.gz"
+
+
+def calibrate(campaign: Path, out: Path, jobs: int) -> int:
+    """Learn the confidence from the calibration flights."""
+    results = [
+        content
+        for path in sorted((campaign / "results").glob("*.json.gz"))
+        if (content := read_json(path))["flight"]["block"] == CALIBRATION
+    ]
+    if not results:
+        print(f"no calibration flight in {campaign}", file=sys.stderr)
+        return 2
+    folder = out / "calibration"
+    steps = ((_measure, "deviations"), (_count, "counts"))
+    for i, (work, name) in enumerate(steps, start=1):
+        print(f"step {i} of {len(steps)}: {name}", flush=True)
+        if _each(work, campaign, folder / name, jobs, "c-"):
+            print("some calibration flights failed", file=sys.stderr)
+            return 1
+    counts: dict[str, dict[str, Any]] = {}
+    for path in sorted((folder / "counts").glob("*.json.gz")):
+        for sensor, found in read_json(path)["counts"].items():
+            counts.setdefault(sensor, {})[_name(path)] = found
+    learned = learn(_all_deviations(folder / "deviations").deviations, counts)
+    write_json(out / SPEEDS_FILE, largest_speeds(results))
+    write_json(out / LEARNED, {"code": code_digest(), **learned.to_content()})
+    print(f"learned from {len(results)} calibration flights", flush=True)
     return 0
+
+
+def run(campaign: Path, out: Path, jobs: int, only: str | None = None) -> int:
+    """Judge every flight of a campaign that has no file yet."""
+    if not any((campaign / "results").glob("*.json.gz")):
+        print(f"no results in {campaign}", file=sys.stderr)
+        return 2
+    path = out / LEARNED
+    if not path.exists() or read_json(path)["code"] != code_digest():
+        print(
+            "the confidence was not learned by this version of the code; "
+            f"first: python -m experiments.x1.evaluate calibrate {campaign} "
+            f"{out}",
+            file=sys.stderr,
+        )
+        return 2
+    return 1 if _each(_judge, campaign, out, jobs, only) else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    learning = commands.add_parser(
+        "calibrate", help="learn the confidence from the calibration flights"
+    )
     judge = commands.add_parser("run", help="judge the flights of a campaign")
-    judge.add_argument("campaign", type=Path)
-    judge.add_argument("out", type=Path)
-    judge.add_argument("--jobs", type=int, default=max(1, _cpus() - 2))
+    for command in (learning, judge):
+        command.add_argument("campaign", type=Path)
+        command.add_argument("out", type=Path)
+        command.add_argument("--jobs", type=int, default=max(1, _cpus() - 2))
     judge.add_argument("--only", help="flights whose name starts like this")
     show = commands.add_parser("report", help="summarize what was judged")
     show.add_argument("out", type=Path)
     args = parser.parse_args(argv)
+    if args.command == "calibrate":
+        return calibrate(args.campaign, args.out, args.jobs)
     if args.command == "run":
         return run(args.campaign, args.out, args.jobs, args.only)
     from .findings import report

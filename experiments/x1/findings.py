@@ -12,7 +12,6 @@ import math
 import statistics
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from random import Random
 from typing import Any
 
 from mission_dt.bench.stats import bootstrap_ci
@@ -25,14 +24,12 @@ from mission_dt.monitor.methods import (
     TWIN,
 )
 
+from .chance_findings import confidence
+from .compare import SEED, holm, sign_flip, table, upper_limit
 from .conditions import CONDITIONS, Condition
 from .plan import CALIBRATION, PLANNED, RANDOM
 from .report import type_of
 from .scenario import GROUPS, KINDS
-
-FLIPS = 10_000
-CONFIDENCE = 0.95
-SEED = 1
 
 Judged = Mapping[str, Any]
 Run = Mapping[str, Any]
@@ -79,52 +76,7 @@ def false_alarm_share(run: Run) -> float | None:
     return 100 * _sum(run, where, "false_alarm_s") / calm
 
 
-# ---------------------------------------------------------------- tests
-def upper_limit(errors: int, n: int, confidence: float = CONFIDENCE) -> float:
-    """Exact upper limit of a share, seen ``errors`` times in ``n``."""
-    if errors >= n:
-        return 1.0
-
-    def at_most(p: float) -> float:
-        return math.fsum(
-            math.comb(n, k) * p**k * (1 - p) ** (n - k)
-            for k in range(errors + 1)
-        )
-
-    low, high = 0.0, 1.0
-    for _ in range(60):
-        middle = (low + high) / 2
-        if at_most(middle) > 1 - confidence:
-            low = middle
-        else:
-            high = middle
-    return high
-
-
-def sign_flip(differences: Sequence[float], seed: int = SEED) -> float:
-    """P value of the mean of paired differences, by flipping signs."""
-    seen = abs(math.fsum(differences))
-    draw = Random(seed)
-    extreme = 0
-    for _ in range(FLIPS):
-        signs = draw.getrandbits(len(differences))
-        total = math.fsum(
-            d if signs >> i & 1 else -d for i, d in enumerate(differences)
-        )
-        extreme += abs(total) >= seen - 1e-12
-    return (extreme + 1) / (FLIPS + 1)
-
-
-def holm(values: Sequence[float]) -> list[float]:
-    """P values corrected for several comparisons (Holm)."""
-    order = sorted(range(len(values)), key=lambda i: values[i])
-    corrected, largest = [0.0] * len(values), 0.0
-    for rank, i in enumerate(order):
-        largest = max(largest, min(1.0, (len(values) - rank) * values[i]))
-        corrected[i] = largest
-    return corrected
-
-
+# ----------------------------------------------------------- differences
 @dataclass(frozen=True)
 class Difference:
     """Paired difference of two methods, flight by flight."""
@@ -164,11 +116,6 @@ def paired(
 
 
 # --------------------------------------------------------------- report
-def _table(head: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
-    lines = [head, ["---"] * len(head), *rows]
-    return "\n".join("| " + " | ".join(map(str, r)) + " |" for r in lines)
-
-
 def _runs(judged: Sequence[Judged], condition: str, method: str) -> list[Run]:
     return [
         r
@@ -204,7 +151,7 @@ def _soundness(judged: Sequence[Judged]) -> str:
         *("Condition", "Assumptions hold", "Flights"),
         *("With a wrong verdict", "Upper limit, 95%", "With an alarm"),
     )
-    return _table(head, rows)
+    return table(head, rows)
 
 
 def _by_method(judged: Sequence[Judged], measure: Measure) -> str:
@@ -224,7 +171,7 @@ def _by_method(judged: Sequence[Judged], measure: Measure) -> str:
             )
         )
     head = ("Condition", *METHODS, "twin, 0.5 m (added)")
-    return _table(head, rows)
+    return table(head, rows)
 
 
 def _differences(
@@ -248,7 +195,7 @@ def _differences(
         for (name, other, d), p in zip(found, corrected, strict=True)
     ]
     head = ("Condition", "Difference", "Flights", "Points, 95%", "p (Holm)")
-    return _table(head, rows)
+    return table(head, rows)
 
 
 def _kinds(judged: Sequence[Judged], conditions: Sequence[str]) -> str:
@@ -279,7 +226,7 @@ def _kinds(judged: Sequence[Judged], conditions: Sequence[str]) -> str:
                 else "-"
             )
         rows.append(cells)
-    return _table(("Kind", *conditions), rows)
+    return table(("Kind", *conditions), rows)
 
 
 def _reasons(judged: Sequence[Judged]) -> str:
@@ -296,7 +243,7 @@ def _reasons(judged: Sequence[Judged]) -> str:
         ]
         rows.append((condition.name, *(f"{s:.0f}%" for s in shares)))
     head = ("Condition", "Alarm", "No data", "Old data", "Near the limit")
-    return _table(head, rows)
+    return table(head, rows)
 
 
 def report(flights: Iterable[Judged]) -> str:
@@ -322,7 +269,11 @@ def report(flights: Iterable[Judged]) -> str:
         judged = by_block.get(block, [])
         if not judged:
             continue
-        comparable = [c for c in CONDITIONS if set(c.methods) == set(METHODS)]
+        comparable = [
+            c
+            for c in CONDITIONS
+            if set(c.methods) == set(METHODS) and not c.extra
+        ]
         text += [
             f"## {block.capitalize()} block: {len(judged)} flights",
             "### Definite verdicts of the twin that the truth contradicts",
@@ -349,6 +300,7 @@ def report(flights: Iterable[Judged]) -> str:
             ),
             "### Why the twin did not know",
             _reasons(judged),
+            *confidence(judged),
         ]
         if block == PLANNED:
             text += [
