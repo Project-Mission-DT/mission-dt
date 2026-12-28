@@ -61,12 +61,14 @@ def content(
 
 
 # ------------------------------------------------------------- conditions
-def test_the_plan_has_13_conditions_and_nine_more() -> None:
+def test_the_plan_has_13_conditions_and_eleven_more() -> None:
     names = [c.name for c in CONDITIONS]
-    assert len(set(names)) == len(names) == 22
+    assert len(set(names)) == len(names) == 24
     assert sum(c.precise for c in CONDITIONS) == 9
     broken = {c.name for c in CONDITIONS if not c.assumptions_hold}
-    assert broken == {"receiver", "rates-75", "rates-50"}
+    receivers = {"receiver", "receiver-fast", "receiver-slow"}
+    assert broken == receivers | {"rates-75", "rates-50"}
+    assert {c.name for c in CONDITIONS if c.extra} == receivers - {"receiver"}
 
 
 def test_violation_starts_during_the_outage_of_its_group() -> None:
@@ -122,8 +124,11 @@ def test_errors_are_the_same_for_every_method() -> None:
     assert errors_of(Condition("x"), 7) is None
 
 
-def test_half_of_the_receiver_errors_are_within_the_cep() -> None:
-    receiver = Condition("x", receiver=True)
+@pytest.mark.parametrize("memory_s", [15.0, 60.0, 1259.0])
+def test_half_of_the_receiver_errors_are_within_the_cep(
+    memory_s: float,
+) -> None:
+    receiver = Condition("x", receiver_s=memory_s)
     distances = []
     for seed in range(400):
         change = errors_of(receiver, seed)
@@ -136,6 +141,23 @@ def test_half_of_the_receiver_errors_are_within_the_cep() -> None:
         assert step < 0.5
     assert statistics.median(distances) == pytest.approx(
         RECEIVER_CEP_M, rel=0.15
+    )
+
+
+@pytest.mark.parametrize("memory_s", [15.0, 60.0])
+def test_receiver_errors_lose_their_memory(memory_s: float) -> None:
+    """After that time, 1/e of the correlation is left."""
+    receiver = Condition("x", receiver_s=memory_s)
+    before, after = [], []
+    for seed in range(4000):
+        change = errors_of(receiver, seed)
+        assert change is not None
+        first = change("a", Report(20.0, 1, 0.0, 0.0, 0.0))
+        later = change("a", Report(20.0 + memory_s, 2, 0.0, 0.0, 0.0))
+        before += [first.east, first.north]
+        after += [later.east, later.north]
+    assert statistics.correlation(before, after) == pytest.approx(
+        math.exp(-1), abs=0.04
     )
 
 
@@ -232,6 +254,10 @@ def test_run_goes_on_from_the_flights_already_judged(
     (campaign / "records" / "p-002.mcap").touch()
     digest = {"code": evaluate.code_digest()}
     evaluate.write_json(out / "p-001.json.gz", digest)
+    assert evaluate.main(["run", str(campaign), str(out)]) == 2
+    assert "evaluate calibrate" in capsys.readouterr().err
+    (out / "calibration").mkdir()
+    evaluate.write_json(out / evaluate.LEARNED, digest)
     asked = []
 
     class Pool:
@@ -245,14 +271,14 @@ def test_run_goes_on_from_the_flights_already_judged(
             pass
 
         def map(self, function: Any, jobs: list[Any]) -> list[str]:
-            asked.extend(job[2].name for job in jobs)
+            asked.extend(job[2].name for _, job in jobs)
             return ["p-002"]
 
     monkeypatch.setattr(evaluate, "ProcessPoolExecutor", Pool)
-    assert evaluate.main(["run", str(campaign), str(out)]) == 0
+    assert evaluate.main(["run", str(campaign), str(out)]) == 1
     assert asked == ["p-002.json.gz"]
     shown = capsys.readouterr()
-    assert "1 flights to judge" in shown.out
+    assert "1 flights, " in shown.out
     assert "p-003: the record is missing" in shown.err
     assert evaluate.main(["run", str(tmp_path / "none"), str(out)]) == 2
 

@@ -645,12 +645,14 @@ class Scenario:
     ``rows`` holds ``(time, east, north, altitude)`` of each vehicle and
     ``battery`` the voltage of each quadcopter over time. ``groups`` says
     what was planned, and ``conditions`` the parameters of the simulators.
+    ``paths`` has the moves of each vehicle, in the frame of its group.
     """
 
     rows: Mapping[str, tuple[tuple[float, float, float, float], ...]]
     battery: Mapping[str, tuple[tuple[float, float], ...]]
     groups: Mapping[str, Mapping[str, Any]]
     conditions: Mapping[str, Mapping[str, float]]
+    paths: Mapping[str, Itinerary] = field(default_factory=dict, compare=False)
 
     def to_toml(self) -> str:
         """Tracks file of the flight (``mission_dt.sitl.plan``)."""
@@ -722,6 +724,7 @@ def scenario(seed: int, kinds: Sequence[str | None] | None) -> Scenario:
     rows: dict[str, tuple[tuple[float, float, float, float], ...]] = {}
     battery: dict[str, tuple[tuple[float, float], ...]] = {}
     groups: dict[str, dict[str, Any]] = {}
+    paths: dict[str, Itinerary] = {}
     for i, (group, center) in enumerate(GROUPS.items()):
         g = Group(draw)
         if kinds is None:
@@ -737,10 +740,11 @@ def scenario(seed: int, kinds: Sequence[str | None] | None) -> Scenario:
             step = ROW_S[name]
             times = [k * step for k in range(round(END_S / step) + 1)]
             places = [(t, *path.place(t)) for t in times]
+            paths[f"{group}-{name}"] = path
             rows[f"{group}-{name}"] = tuple(
                 (t, center + x, y, z) for t, x, y, z in places
             )
             if name in QUADS:
                 low_at = g.low_at if name == "quad1" else None
                 battery[f"{group}-{name}"] = _volts(draw, low_at)
-    return Scenario(rows, battery, groups, _conditions(draw))
+    return Scenario(rows, battery, groups, _conditions(draw), paths)

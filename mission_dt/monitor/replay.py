@@ -80,13 +80,15 @@ def replay(
     *,
     change: Callable[[str, Report], Report] | None = None,
     reasons: bool = False,
+    watch: Callable[[Monitor, int], None] | None = None,
     wait_s: float = 5.0,
 ) -> Timeline:
     """Give the monitor every message at its time of arrival.
 
     ``change`` alters a report before the monitor sees it, for example to
-    add the error of a receiver. The monitor goes on for ``wait_s`` after
-    the end, for messages that are late.
+    add the error of a receiver. ``watch`` is called when each cell ends.
+    The monitor goes on for ``wait_s`` after the end, for messages that are
+    late.
     """
     arrivals = sorted(messages, key=lambda m: m.t_arrival)
     cells, i = monitor.cells, 0
@@ -109,6 +111,8 @@ def replay(
         monitor.frame(min(now, mission.duration_s), new)
         if j == n:
             break
+        if watch is not None:
+            watch(monitor, j)
         for name, parts in monitor.parts.items():
             for part, line in zip(parts, readings[name], strict=True):
                 value = part.now(j)

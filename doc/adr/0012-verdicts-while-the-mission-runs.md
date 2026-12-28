@@ -60,8 +60,12 @@ twin and by simpler methods.
   about the time after it.
 - **X1:** `experiments/x1/evaluate.py` judges every flight under the 13
   conditions of the plan, and again with a position error of 0.5 m under
-  the nine conditions of the link. The second precision was added after
-  the plan was frozen and before any result was seen.
+  the nine conditions of the link. The error of a real receiver loses its
+  memory in 60 s, the value of a simulator of drones. Published times go
+  from seconds to minutes, so this condition is repeated with 15 s and
+  with 1,259 s (21 minutes). These 11 conditions were added after the plan
+  was frozen and before any result was seen, and the statistical tests of
+  the plan leave the two repetitions out.
 
 ## Alternatives considered
 
@@ -91,7 +95,7 @@ twin and by simpler methods.
   of X1. The evaluation declares 0.5 m and 0.5 m/s, provisionally.
 - The tests fly random missions within the limits and compare every
   verdict with the truth and with the definitions computed from scratch.
-- The confidence of an unknown verdict and the joint evaluation of
-  conditions come in packages of their own.
+- The confidence of an unknown verdict is in ADR 0013. The joint
+  evaluation of conditions comes in a package of its own.
 - In the live system, the monitor will run after the frame, as an option.
   Its cost is measured in experiment X2.
