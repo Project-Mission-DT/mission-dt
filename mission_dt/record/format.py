@@ -18,6 +18,8 @@ SCHEMA = 1
 PROFILE = "mission-dt"
 HEADER = "mission-dt-record"
 MISSION_FILE = "mission.toml"
+TRACKS_FILE = "tracks.toml"
+SCENARIO_FILE = "scenario.json"
 
 TELEMETRY = "telemetry"
 TRUTH = "truth"
@@ -27,6 +29,8 @@ VEHICLE_KINDS = (TELEMETRY, TRUTH, COMMAND)
 
 EVENT_START = "start"
 EVENT_END = "end"
+EVENT_ENVIRONMENT = "environment"
+"""What acts on a vehicle from now on: see ``mission_dt.sitl.environment``."""
 
 
 class RecordError(ValueError):
@@ -39,7 +43,8 @@ class TrueState:
 
     ``t`` is Unix time; latitude and longitude are in degrees, the
     altitude in metres above the mission's reference, ``yaw`` in radians
-    clockwise from north, and the velocities in m/s.
+    clockwise from north, and the velocities in m/s. ``roll`` and
+    ``pitch`` are in radians, None in the records made before X1b.
     """
 
     t: float
@@ -51,6 +56,8 @@ class TrueState:
     v_north: float
     v_up: float
     signals: Mapping[str, float] = field(default_factory=dict)
+    roll: float | None = None
+    pitch: float | None = None
 
 
 @dataclass(frozen=True)
@@ -133,6 +140,8 @@ JSON_SCHEMAS: dict[str, dict[str, Any]] = {
                 _NUMBER,
             ),
             "signals": {"type": "object", "additionalProperties": _NUMBER},
+            "roll": {"type": ["number", "null"]},
+            "pitch": {"type": ["number", "null"]},
         },
         "required": ["t", "lat", "lon", "alt"],
     },

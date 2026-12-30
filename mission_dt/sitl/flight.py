@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import math
 import os
 import re
 import socket
@@ -37,11 +38,15 @@ from ..bench.machine import git_state
 from ..bench.stats import rank_percentile
 from ..core import MissionDT
 from ..mission import MissionSpec, parse_mission
+from ..mission.alerts import alerts_of
+from ..mission.geometry import LocalFrame
 from ..record import RecordHeader
 from ..record.__main__ import judge_record
+from ..record.format import SCENARIO_FILE, TRACKS_FILE, TrueState
 from ..record.reader import load_record
 from ..record.recorder import MissionRecorder
 from . import GO, READY, RECORD, RESULT, measure
+from .environment import Environment
 from .limits import observe_all
 from .plan import SURFACE, Route, TimedTrack, load_routes
 from .simulators import Simulators, SimVehicle
@@ -69,6 +74,9 @@ class Flight:
 
     ``duration_s`` replaces the duration of the mission, for short checks.
     ``parameters`` are ArduPilot parameters by domain, such as the wind.
+    ``scenario_file`` is a JSON file kept in the record; its table
+    ``environment`` (:class:`Environment`) moves the wind and the current
+    with the place and the time.
     """
 
     mission_file: Path
@@ -78,6 +86,7 @@ class Flight:
     seed: int | None = None
     duration_s: float | None = None
     parameters: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
+    scenario_file: Path | None = None
 
     @property
     def host(self) -> str:
@@ -180,9 +189,12 @@ class _Crew:
         routes: Mapping[str, Route | TimedTrack],
         host: str,
         recorder: MissionRecorder,
+        environment: Environment | None = None,
+        frame: LocalFrame | None = None,
     ) -> None:
         self.adapters: dict[str, RouteVehicle] = {}
         self.errors: list[str] = []
+        self._environment, self._frame = environment, frame
         self._routes, self._host, self._recorder = routes, host, recorder
         self._ready = {v.id: threading.Event() for v in vehicles}
         self._threads = [
@@ -202,6 +214,8 @@ class _Crew:
                 vehicle.url,
                 self._routes[name],
                 vehicle.domain,
+                environment=self._environment,
+                frame=self._frame,
                 mqtt_host=self._host,
                 recorder=self._recorder,
             )
@@ -279,6 +293,12 @@ def fly(
         text = with_duration(text, flight.duration_s)
     mission = parse_mission(tomllib.loads(text))
     routes = load_routes(flight.routes_file, mission)
+    texts = {TRACKS_FILE: flight.routes_file.read_text(encoding="utf-8")}
+    environment = None
+    if flight.scenario_file is not None:
+        texts[SCENARIO_FILE] = flight.scenario_file.read_text(encoding="utf-8")
+        data = json.loads(texts[SCENARIO_FILE]).get("environment")
+        environment = Environment.from_data(data) if data else None
     vehicles = sim_vehicles(mission, routes, flight)
     header = RecordHeader(
         mission_id=mission.id,
@@ -296,9 +316,12 @@ def fly(
     with (
         Broker(flight.host, flight.folder) as broker,
         Simulators(vehicles, flight.folder) as simulators,
-        MissionRecorder(path, header, text) as recorder,
+        MissionRecorder(path, header, text, texts) as recorder,
     ):
-        crew = _Crew(vehicles, routes, flight.host, recorder)
+        crew = _Crew(
+            *(vehicles, routes, flight.host, recorder),
+            *(environment, mission.frame),
+        )
         try:
             crew.wait_ready(simulators)
             with steady_memory():
@@ -324,6 +347,34 @@ def fly(
         finally:
             crew.stop()
     return _results(flight, mission, t0, core, crew.adapters, before, after)
+
+
+def track_error_m(
+    track: Route | TimedTrack,
+    states: Sequence[TrueState],
+    mission: MissionSpec,
+    t0: float,
+) -> dict[str, float] | None:
+    """How far a vehicle was from the place that its track gives.
+
+    It looks at one state in ten, five each second.
+    """
+    if isinstance(track, Route):
+        return None
+    errors = []
+    for state in states[::10]:
+        if t0 <= state.t <= t0 + mission.duration_s:
+            goal = track.goal(state.t - t0)
+            x, y = mission.frame.to_local(state.lat, state.lon)
+            u, v = mission.frame.to_local(goal.lat, goal.lon)
+            errors.append(math.hypot(x - u, y - v))
+    if not errors:
+        return None
+    return {
+        "p50": round(rank_percentile(errors, 50), 2),
+        "p95": round(rank_percentile(errors, 95), 2),
+        "max": round(max(errors), 2),
+    }
 
 
 def _set(flight: Flight) -> list[tuple[str, Mapping[str, float]]]:
@@ -373,6 +424,9 @@ def _results(
                 ),
                 "points_reached": a.points_reached,
                 "rejected": a.truth_rejected,
+                "track_error_m": track_error_m(
+                    a.route, record.truth[name], mission, t0
+                ),
                 "observed": asdict(observed[name]),
                 "over_limits": observed[name].over(
                     mission.vehicles[name].limits, a.domain == SURFACE
@@ -401,6 +455,7 @@ def _results(
             }
             for name, truth in truths.items()
         },
+        "alerts": alerts_of(mission, truths, record.truth, t0),
     }
 
 
@@ -438,6 +493,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help='ArduPilot parameters, as {"aerial": {"SIM_WIND_SPD": 8}}',
     )
     parser.add_argument(
+        "--scenario",
+        type=Path,
+        help="JSON file with the environment, kept in the record",
+    )
+    parser.add_argument(
         "--wait-go",
         action="store_true",
         help="write the file 'ready' and wait for the file 'go'",
@@ -451,6 +511,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         seed=args.seed,
         duration_s=args.duration,
         parameters=args.parameters,
+        scenario_file=args.scenario,
     )
     try:
         result = fly(flight, _wait_go(args.folder) if args.wait_go else None)

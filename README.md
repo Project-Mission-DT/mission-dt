@@ -459,6 +459,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `experiments/specs/` | Experiment specifications (TOML); `x0.py` holds the X0 trial functions and `link_check.py` the check of the emulated links |
 | `experiments/` | `run_e1.py` (E1 and the publication-rate measurement), `run_e2.py` (E2), `run_e3.py` (E3), `run_e4.py` (E4), `run_e5.py` (E5), `run_e6.py` (E6), `aggregate.py`, `paper_figures.py`, `make_figures.py`, `demo_mission.py`, `staged_photo.py`, `panel.py`, `clear_retained.py` |
 | `experiments/x1/` | Experiment X1: scenarios with known violations, plan of the flights and the campaign that flies them |
+| `experiments/x1b/` | Experiment X1b: the flights of X1 over land, water and an island, with real wind and forbidden areas |
 | `viz/` | 3D mission view (Ursina) |
 | `configs/` | Mission configuration files; `missions/` (mission declarations with objectives); `sitl_boat.parm` (ArduRover SITL defaults of E6) |
 | `results/` | Raw data of the runs of Paper 1 (JSON), `summary.json` and `summary.md`, logs, and the first X0 batches; see `results/README.md`. Results of later papers are added when each paper is accepted (ADR 0007) |
@@ -472,6 +473,7 @@ in [`doc/asyncapi/`](doc/asyncapi/mission-dt-mqtt.yaml).
 | `doc/mission-declaration.md` | Mission declaration: every field, the types of objective and the check before the mission |
 | `doc/load-test.md` | Simulated flights with ArduPilot: preparation, load test, routes and tracks |
 | `doc/x1.md` | Experiment X1: its mission, its flights, the ranges of its random draws and how to run it |
+| `doc/x1b.md` | Experiment X1b: its places, its weather, its flights and how to run it |
 | `doc/mission-record.md` | Record of a mission, links over a record and true verdicts |
 | `doc/verdicts.md` | Verdicts of the objectives while the mission runs, and how the flights of X1 are judged |
 | `pyproject.toml` | Project metadata, dependencies and tool settings |

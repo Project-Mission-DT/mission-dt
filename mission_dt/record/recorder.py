@@ -48,7 +48,11 @@ class MissionRecorder:
     """
 
     def __init__(
-        self, path: str | Path, header: RecordHeader, mission_text: str = ""
+        self,
+        path: str | Path,
+        header: RecordHeader,
+        mission_text: str = "",
+        attachments: Mapping[str, str] | None = None,
     ) -> None:
         self.path = Path(path)
         self.header = header
@@ -66,13 +70,14 @@ class MissionRecorder:
         )
         self._writer.start(profile=PROFILE, library="mission-dt")
         self._writer.add_metadata(HEADER, {"json": header.to_json()})
-        if mission_text:
+        texts = {MISSION_FILE: mission_text} if mission_text else {}
+        for name, text in {**texts, **(attachments or {})}.items():
             self._writer.add_attachment(
                 create_time=0,
                 log_time=0,
-                name=MISSION_FILE,
-                media_type="application/toml",
-                data=mission_text.encode("utf-8"),
+                name=name,
+                media_type=f"application/{name.rpartition('.')[2]}",
+                data=text.encode("utf-8"),
             )
         self._schemas = {
             kind: self._writer.register_schema(

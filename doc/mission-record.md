@@ -74,14 +74,21 @@ with MissionRecorder("mission.mcap", header, text) as recorder:
 | `event` | `start`, `end` and other events | `t` |
 
 The file also has the header (metadata `mission-dt-record`) and the
-mission file (attachment `mission.toml`). Messages are JSON and times are
-Unix seconds.
+mission file (attachment `mission.toml`). A simulated flight also keeps the
+planned routes (`tracks.toml`) and, in X1b, all that describes the flight
+(`scenario.json`, see `doc/x1b.md`). Messages are JSON and times are Unix
+seconds.
+
+An event `environment` says what acts on a vehicle from that moment on: the
+surface below it, the wind and the current that its simulator feels, with
+the directions from which they come.
 
 | Field of the true state | Meaning |
 | --- | --- |
 | `lat`, `lon` | position in degrees |
 | `alt` | altitude above the mission's reference, in metres |
 | `yaw` | heading in radians, clockwise from north |
+| `roll`, `pitch` | attitude in radians; empty in the records made before X1b |
 | `v_east`, `v_north`, `v_up` | velocity in m/s |
 | `signals` | true value of other signals, such as `battery` |
 

@@ -41,7 +41,7 @@ from mission_dt.bench.machine import describe_machine, git_state
 from mission_dt.sitl import RECORD
 
 from .draw import master_seed
-from .plan import CALIBRATION, FULL, REHEARSAL, FlightPlan, Size, flights_of
+from .plan import CALIBRATION, FULL, REHEARSAL, Size, flights_of
 from .report import report_text
 from .rounds import ROOT, Job, Outcome, fly_round
 from .scenario import scenario
@@ -109,10 +109,10 @@ class BadRoundsError(RuntimeError):
     """Raised when round after round is spoiled: a fresh start may help."""
 
 
-def code_digest(root: Path = ROOT) -> str:
+def code_digest(root: Path = ROOT, code: Sequence[str] = CODE) -> str:
     """Identify the content of the files behind the flights."""
     digest = hashlib.sha256()
-    for name in CODE:
+    for name in code:
         path = root / name
         files = [path] if path.is_file() else sorted(path.rglob("*.py"))
         for file in files:
@@ -231,7 +231,14 @@ Fly = Callable[[Sequence[Job], Path], list[Outcome]]
 
 
 class Campaign:
-    """A campaign in its folder."""
+    """A campaign in its folder.
+
+    Another experiment changes the plan, the jobs, the report or where the
+    flights in the air are kept, and inherits the rest.
+    """
+
+    code: Sequence[str] = CODE
+    experiment = "X1"
 
     def __init__(
         self,
@@ -247,11 +254,18 @@ class Campaign:
         except OSError as exc:
             raise CampaignError(f"no campaign in {folder}") from exc
         self.about = json.loads(text)
-        self.size = Size(**self.about["size"])
-        self.flights = flights_of(self.about["master_seed"], self.size)
+        self.air = folder / AIR
+        self._read_plan()
 
-    @staticmethod
-    def create(folder: Path, seed: str, size: Size, purpose: str) -> None:
+    def _read_plan(self) -> None:
+        """Set the size and the flights of the campaign."""
+        self.size = Size(**self.about["size"])
+        self.flights: Sequence[Any] = flights_of(
+            self.about["master_seed"], self.size
+        )
+
+    @classmethod
+    def create(cls, folder: Path, seed: str, size: Any, purpose: str) -> None:
         """Write a new campaign; an existing one is never replaced."""
         if (folder / CAMPAIGN).exists():
             raise CampaignError(f"there is already a campaign in {folder}")
@@ -262,7 +276,7 @@ class Campaign:
             "created_utc": _now(),
             "size": asdict(size),
             "code": git_state(ROOT),
-            "code_digest": code_digest(),
+            "code_digest": code_digest(code=cls.code),
             "machine": describe_machine(),
         }
         _write(folder / CAMPAIGN, json.dumps(about, indent=1) + "\n")
@@ -374,16 +388,13 @@ class Campaign:
                 )
 
     def _round(
-        self, plans: Sequence[FlightPlan], progress: Progress, together: int
+        self, plans: Sequence[Any], progress: Progress, together: int
     ) -> int:
         """Fly one round, write it down and count the usable flights."""
-        air = self.folder / AIR
+        air = self.air
         journal = self.journal()
         number = 1 + max((line["round"] for line in journal), default=0)
-        jobs = [
-            Job(plan.id, plan.seed, scenario(plan.seed, plan.kinds))
-            for plan in plans
-        ]
+        jobs = [self._job(plan) for plan in plans]
         outcomes = self._fly(jobs, air)
         usable = 0
         for plan, job, outcome in zip(plans, jobs, outcomes, strict=True):
@@ -423,9 +434,25 @@ class Campaign:
         shutil.rmtree(air)
         return usable
 
+    def _job(self, plan: Any) -> Job:
+        """Write one flight of the plan."""
+        return Job(plan.id, plan.seed, scenario(plan.seed, plan.kinds))
+
+    def _about_flight(self, plan: Any, job: Job) -> dict[str, Any]:
+        """Say what the plan of a flight was, for its result."""
+        return {
+            "flight": asdict(plan),
+            "groups": job.scenario.groups,
+            "conditions": job.scenario.conditions,
+        }
+
+    def _take(self, source: Path, record: Path, digest: str) -> None:
+        """Put a finished record in its place."""
+        source.replace(record)
+
     def _keep(
         self,
-        plan: FlightPlan,
+        plan: Any,
         job: Job,
         result: Mapping[str, Any],
         folder: Path,
@@ -437,11 +464,9 @@ class Campaign:
         with (folder / RECORD).open("rb") as file:
             os.fsync(file.fileno())
             digest = hashlib.file_digest(file, "sha256").hexdigest()
-        (folder / RECORD).replace(record)
+        self._take(folder / RECORD, record, digest)
         content = {
-            "flight": asdict(plan),
-            "groups": job.scenario.groups,
-            "conditions": job.scenario.conditions,
+            **self._about_flight(plan, job),
             "record_sha256": digest,
             "result": result,
         }
@@ -465,10 +490,10 @@ class Campaign:
 
     # ----------------------------------------------- around the sessions
     def _check_code(self) -> None:
-        if code_digest() != self.about["code_digest"]:
+        if code_digest(code=self.code) != self.about["code_digest"]:
             raise CampaignError(
-                "the code or the mission of X1 changed since the campaign "
-                "began; go back to commit "
+                f"the code or the mission of {self.experiment} changed since "
+                "the campaign began; go back to commit "
                 f"{self.about['code'].get('commit')} to go on with it"
             )
 
@@ -485,7 +510,7 @@ class Campaign:
 
     def _clear_interrupted(self) -> None:
         """Drop what was in the air when the campaign was interrupted."""
-        air = self.folder / AIR
+        air = self.air
         if air.exists():
             names = ", ".join(sorted(p.name for p in air.iterdir()))
             self._say(f"interrupted flights, to be flown again: {names}")
@@ -519,9 +544,12 @@ class Campaign:
             if f.id in done
             and (self.folder / RESULTS / f"{f.id}.json.gz").exists()
         ]
-        text = report_text(self.about, self.flights, self.journal(), results)
-        _write(self.folder / REPORT, text)
+        _write(self.folder / REPORT, self._report(results))
         self._store(copy_to)
+
+    def _report(self, results: Sequence[Mapping[str, Any]]) -> str:
+        """Write the report from the results so far."""
+        return report_text(self.about, self.flights, self.journal(), results)
 
     def _store(self, copy_to: Path | None) -> None:
         """Move the records to the folder given and pack the results.
@@ -567,7 +595,11 @@ class Campaign:
 
 @contextmanager
 def only_one(folder: Path) -> Iterator[None]:
-    """Refuse a second program on the same campaign."""
+    """Refuse a second program on the same campaign.
+
+    ``folder`` must be on a disk of Linux: a Windows disk seen from WSL
+    does not keep the lock.
+    """
     with (folder / "lock").open("w", encoding="ascii") as file:
         try:
             fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)

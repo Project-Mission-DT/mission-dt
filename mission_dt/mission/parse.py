@@ -60,6 +60,7 @@ PAIRS_ALL = "all"
 PAIRS_LEADER = "leader"
 
 STAY_INSIDE = "stay_inside"
+STAY_OUTSIDE = "stay_outside"
 KEEP_APART = "keep_apart"
 STAY_CLOSE = "stay_close"
 FORMATION = "formation"
@@ -464,6 +465,7 @@ class _ObjectiveBuilder:
             str, Callable[[_Table, tuple[str, ...], Group | None], Timed]
         ] = {
             STAY_INSIDE: self._stay_inside,
+            STAY_OUTSIDE: self._stay_outside,
             KEEP_APART: self._keep_apart,
             STAY_CLOSE: self._stay_close,
             FORMATION: self._formation,
@@ -600,6 +602,13 @@ class _ObjectiveBuilder:
         parts: list[Condition] = [Inside(m, region) for m in members]
         if count is not None:
             parts = [_inside(members, region, count)]
+        return self._lasting(table, self._window(table), parts)
+
+    def _stay_outside(
+        self, table: _Table, members: tuple[str, ...], group: Group | None
+    ) -> Timed:
+        region = self._region_of(table)
+        parts = [Not(Inside(m, region)) for m in members]
         return self._lasting(table, self._window(table), parts)
 
     def _keep_apart(

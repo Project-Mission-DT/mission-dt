@@ -183,6 +183,8 @@ def test_true_state_of_a_simulated_autopilot(adapter_factory) -> None:
         lat_int=-300577001,
         lon_int=-511729002,
         alt=35.0,
+        roll=0.1,
+        pitch=-0.2,
         yaw=0.5,
         vn=1.0,
         ve=2.0,
@@ -196,6 +198,7 @@ def test_true_state_of_a_simulated_autopilot(adapter_factory) -> None:
     assert (state.t, state.lat, state.lon) == (11.0, -30.0577001, -51.1729002)
     assert (state.alt, state.v_north, state.v_east) == (15.0, 1.0, 2.0)
     assert state.v_up == 0.5
+    assert (state.roll, state.pitch) == (0.1, -0.2)
     msg.lat_int = msg.lon_int = 0
     ad._record_truth(msg, 12.0)
     assert (len(recorder.states), ad.truth_rejected) == (1, 1)

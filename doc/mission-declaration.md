@@ -89,6 +89,7 @@ the vehicles of that domain.
 | `type` | Asks for | Fields |
 | --- | --- | --- |
 | `stay_inside` | every vehicle inside a region, all the time | `region`, `at_least`, `tolerance_s` |
+| `stay_outside` | no vehicle inside a region, such as a forbidden area | `region`, `tolerance_s` |
 | `keep_apart` | every pair at least this far apart | `distance_m`, `pairs` |
 | `stay_close` | every pair at most this far apart | `distance_m`, `pairs`, `tolerance_s` |
 | `formation` | every pair within a band of distances, except during declared maneuvers | `min_distance_m`, `max_distance_m`, `pairs`, `maneuvers_s`, `tolerance_s` |

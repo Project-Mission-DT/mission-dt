@@ -36,6 +36,8 @@ class MissionRecord:
     Messages are grouped by vehicle, in the order of the header, and
     sorted by ``seq`` or by time. ``complete`` is false when the file ends
     before its last mark, because the program was interrupted.
+    ``attachments`` holds the other texts of the file, such as the planned
+    tracks and the scenario.
     """
 
     header: RecordHeader
@@ -44,6 +46,7 @@ class MissionRecord:
     commands: dict[str, list[Body]] = field(default_factory=dict)
     truth: dict[str, list[TrueState]] = field(default_factory=dict)
     events: list[Body] = field(default_factory=list)
+    attachments: dict[str, str] = field(default_factory=dict)
     complete: bool = False
 
     @property
@@ -63,7 +66,7 @@ def load_record(path: str | Path) -> MissionRecord:
     damaged in another way, or ends before the header.
     """
     record: MissionRecord | None = None
-    mission_text = ""
+    attachments: dict[str, str] = {}
     topics: dict[int, tuple[str, str]] = {}
     messages: list[tuple[str, str, Body]] = []
     complete = False
@@ -84,8 +87,8 @@ def load_record(path: str | Path) -> MissionRecord:
                 case Metadata(name=name, metadata=data) if name == HEADER:
                     header = RecordHeader.from_json(data["json"])
                     record = MissionRecord(header)
-                case Attachment(name=name, data=text) if name == MISSION_FILE:
-                    mission_text = text.decode("utf-8")
+                case Attachment(name=name, data=text):
+                    attachments[name] = text.decode("utf-8")
                 case Channel(id=number, topic=topic):
                     topics[number] = split_topic(topic)
                 case Message(channel_id=number, data=data):
@@ -94,7 +97,8 @@ def load_record(path: str | Path) -> MissionRecord:
                     complete = True
     if record is None:
         raise RecordError("no header: not a record, or cut at its start")
-    record.mission_text = mission_text
+    record.mission_text = attachments.pop(MISSION_FILE, "")
+    record.attachments = attachments
     record.complete = complete
     _group(record, messages)
     return record

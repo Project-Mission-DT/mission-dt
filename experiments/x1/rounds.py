@@ -25,6 +25,8 @@ from .scenario import DURATION_S, Scenario
 ROOT = Path(__file__).resolve().parents[2]
 MISSION_FILE = ROOT / "configs" / "missions" / "x1.toml"
 TRACKS = "tracks.toml"
+MISSION = "mission.toml"
+ABOUT = "scenario.json"
 LOG = "output.log"
 
 LEAD_S = 2.0
@@ -37,11 +39,18 @@ FINISH_S = 300.0
 
 @dataclass(frozen=True)
 class Job:
-    """One flight of a round."""
+    """One flight of a round.
+
+    ``mission`` is the text of its own mission file, when it does not fly
+    the one of X1, and ``about`` the JSON text of its scenario, with the
+    environment.
+    """
 
     name: str
     seed: int
     scenario: Scenario
+    mission: str | None = None
+    about: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,12 +67,13 @@ def _command(
 ) -> list[str]:
     return [
         *(sys.executable, "-m", "mission_dt.sitl.flight"),
-        str(MISSION_FILE),
+        str(MISSION_FILE if job.mission is None else folder / MISSION),
         str(folder / TRACKS),
         str(folder),
         *("--index", str(index), "--seed", str(job.seed)),
         *("--duration", str(duration_s)),
         *("--parameters", json.dumps(job.scenario.conditions)),
+        *(() if job.about is None else ("--scenario", str(folder / ABOUT))),
         "--wait-go",
     ]
 
@@ -88,6 +98,9 @@ def _processes(
             (folder / TRACKS).write_text(
                 job.scenario.to_toml(), encoding="utf-8"
             )
+            for name, text in ((MISSION, job.mission), (ABOUT, job.about)):
+                if text is not None:
+                    (folder / name).write_text(text, encoding="utf-8")
             with (folder / LOG).open("wb") as log:
                 running.append(
                     subprocess.Popen(

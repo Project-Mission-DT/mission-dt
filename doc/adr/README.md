@@ -21,6 +21,7 @@ with a new record that names it.
 | [0011](0011-flights-of-experiment-x1.md) | Flights of experiment X1 | Accepted | 2026-12-26 |
 | [0012](0012-verdicts-while-the-mission-runs.md) | Verdicts while the mission runs | Accepted | 2026-12-27 |
 | [0013](0013-confidence-of-unknown-verdicts.md) | Confidence of unknown verdicts | Accepted | 2026-12-27 |
+| [0014](0014-flights-of-experiment-x1b.md) | Flights of experiment X1b | Accepted | 2026-12-30 |
 
 ## Template
 

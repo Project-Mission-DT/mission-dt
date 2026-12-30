@@ -242,7 +242,7 @@ def test_evaluation_past_a_limit_is_reported_and_goes_on(
 def test_changed_code_does_not_go_on(
     folder: Path, rounds: FakeRounds, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(cp, "code_digest", lambda: "other")
+    monkeypatch.setattr(cp, "code_digest", lambda **_k: "other")
     with pytest.raises(cp.CampaignError, match="changed since"):
         cp.Campaign(folder, rounds).run_session()
 

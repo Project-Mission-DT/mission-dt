@@ -126,11 +126,12 @@ computer flies at the same time (ADR 0010). They use a Python environment
 of their own, because the packages of the timing sessions must not
 change. `doc/load-test.md` describes both and how to fly one mission.
 
-### Flights of X1
+### Flights of X1 and X1b
 
-`scripts/run_x1.ps1` (Windows) flies the campaign of experiment X1 in
-sessions and goes on after an interruption (ADR 0011). `doc/x1.md`
-describes the flights and the ranges of their random draws.
+`scripts/run_x1.ps1` and `scripts/run_x1b.ps1` (Windows) fly the campaigns
+of these experiments in sessions and go on after an interruption (ADR 0011,
+ADR 0014). `doc/x1.md` and `doc/x1b.md` describe the flights and the ranges
+of their random draws.
 
 ### Verdicts
 

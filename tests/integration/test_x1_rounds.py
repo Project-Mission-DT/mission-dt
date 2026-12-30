@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -107,6 +108,36 @@ def test_round_with_a_flight_that_fails(tmp_path: Path) -> None:
         verdict = low.result["verdicts"]["battery"]
         assert verdict["met"] is False
         assert verdict["when"][0]["start_s"] == pytest.approx(2.0, abs=0.2)
+
+
+@pytest.mark.usefixtures("autopilots")
+def test_flight_with_its_own_mission_and_environment(tmp_path: Path) -> None:
+    lake = [[2.0, -50.0], [500.0, -50.0], [500.0, 50.0], [2.0, 50.0]]
+    about = {
+        "place": "a lake in the east",
+        "environment": {
+            "areas": [{"name": "lake", "surface": "water", "vertices": lake}],
+            "mean_mps": {"land": 1.0, "water": 4.0},
+            "wind_from_deg": 90.0,
+        },
+    }
+    job = rounds.Job(
+        *("a", 1, flight(15.0)),
+        mission=MISSION.replace("one-quadcopter", "its-own"),
+        about=json.dumps(about),
+    )
+    (outcome,) = rounds.fly_round([job], tmp_path / "air", 4.0)
+    assert outcome.result is not None, outcome.error
+    assert outcome.result["mission"] == "its-own"
+    assert outcome.result["alerts"] == []
+    error = outcome.result["vehicles"]["quad1"]["track_error_m"]
+    assert 0.0 <= error["p50"] <= error["max"]
+    record = load_record(tmp_path / "air" / "a" / "mission.mcap")
+    assert json.loads(record.attachments["scenario.json"]) == about
+    assert "[tracks.quad1]" in record.attachments["tracks.toml"]
+    felt = [e["data"] for e in record.events if e["name"] == "environment"]
+    assert [f["surface"] for f in felt] == ["land", "water"]
+    assert [f["wind_mps"] for f in felt] == [1.0, 4.0]
 
 
 def session(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:

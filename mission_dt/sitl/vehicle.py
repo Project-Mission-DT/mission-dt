@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import math
 import threading
+from dataclasses import asdict
 from typing import Any
 
 from pymavlink import mavutil
 
 from ..mavlink_adapter import MavlinkAdapter
+from ..mission.geometry import LocalFrame
 from ..model import M_PER_DEG
+from ..record.format import EVENT_ENVIRONMENT
+from .environment import Conditions, Environment, parameters
 from .plan import SURFACE, Goal, Route, TimedTrack
 
 MAV = mavutil.mavlink
@@ -63,6 +67,12 @@ RESEND_S = 5.0
 
 ALTITUDE_SLACK_M = 1.0
 
+WEATHER_PERIOD_S = 0.25
+"""The conditions at the place of the vehicle are looked up this often."""
+
+WEATHER_RESEND_S = 10.0
+"""They are sent again after this time, in case a message was lost."""
+
 
 class RouteVehicle(MavlinkAdapter):
     """Adapter of one simulated vehicle that follows a route.
@@ -70,7 +80,8 @@ class RouteVehicle(MavlinkAdapter):
     ``samples`` holds, for each position message, its arrival (Unix time)
     and the time of the simulated autopilot, in seconds. Their ratio
     tells whether the simulator keeps up with real time. ``altitude`` and
-    ``lean_deg`` are the last ones reported.
+    ``lean_deg`` are the last ones reported. With an ``environment``, the
+    wind and the current of its simulator follow its true position.
     """
 
     def __init__(
@@ -79,9 +90,15 @@ class RouteVehicle(MavlinkAdapter):
         url: str,
         route: Route | TimedTrack,
         domain: str,
+        environment: Environment | None = None,
+        frame: LocalFrame | None = None,
         **options: Any,
     ) -> None:
         self.route = route
+        self.environment = environment
+        self._frame = frame
+        self._weather: Conditions | None = None
+        self._looked = self._told = -math.inf
         self.samples: list[tuple[float, float]] = []
         self.truth_times: list[float] = []
         self.altitude = 0.0
@@ -180,6 +197,39 @@ class RouteVehicle(MavlinkAdapter):
             return {}
         return self.route.signals_at(t_rx - self._t0)
 
+    def _feel(self, lat: float, lon: float, now: float) -> None:
+        """Give the simulator the wind and current of where it is.
+
+        Before the start, it feels the mean wind of its place.
+        """
+        if self.environment is None or self._frame is None or lat == 0.0:
+            return
+        t = now - self._t0 if self._moving.is_set() else 0.0
+        conditions = self.environment.at(t, self._frame.to_local(lat, lon))
+        changed = conditions.differs(self._weather)
+        if not changed and now - self._told < WEATHER_RESEND_S:
+            return
+        before = self._weather if changed else None
+        surface = self.domain == SURFACE
+        with self._tx:
+            for name, value in parameters(conditions, before, surface):
+                self.mav.mav.param_set_send(
+                    self.mav.target_system,
+                    self.mav.target_component,
+                    name.encode("ascii"),
+                    value,
+                    MAV.MAV_PARAM_TYPE_REAL32,
+                )
+        self._told = now
+        if changed:
+            self._weather = conditions
+            if self.recorder is not None:
+                self.recorder.event(
+                    EVENT_ENVIRONMENT,
+                    now,
+                    {"vehicle": self.aid, **asdict(conditions)},
+                )
+
     def _next_point(
         self, route: Route, lat: float, lon: float, now: float
     ) -> None:
@@ -215,6 +265,9 @@ class RouteVehicle(MavlinkAdapter):
             self.altitude = m.relative_alt / 1e3
         elif kind == "SIM_STATE":
             self.truth_times.append(t_rx)
+            if t_rx - self._looked >= WEATHER_PERIOD_S:
+                self._looked = t_rx
+                self._feel(m.lat_int / 1e7, m.lon_int / 1e7, t_rx)
         elif kind == "ATTITUDE":
             self.lean_deg = math.degrees(math.hypot(m.roll, m.pitch))
         super()._handle(m, t_rx)

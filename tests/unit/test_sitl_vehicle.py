@@ -13,8 +13,10 @@ import pytest
 pytest.importorskip("pymavlink")
 
 from mission_dt import mavlink_adapter as ma
+from mission_dt.mission.geometry import LocalFrame
 from mission_dt.model import M_PER_DEG
 from mission_dt.sitl import vehicle as vh
+from mission_dt.sitl.environment import Area, Environment
 from mission_dt.sitl.flight import FlightError, with_duration
 from mission_dt.sitl.plan import Route, TimedTrack
 from mission_dt.sitl.vehicle import RouteVehicle
@@ -33,6 +35,12 @@ class FakeMav:
         self.targets: list[tuple[Any, ...]] = []
         self.commands: list[int] = []
         self.attitudes = 0
+        self.parameters: list[tuple[str, float]] = []
+
+    def param_set_send(
+        self, _s: int, _c: int, name: bytes, value: float, _k: int
+    ) -> None:
+        self.parameters.append((name.decode(), value))
 
     def set_position_target_global_int_send(self, *args: Any) -> None:
         self.targets.append(args)
@@ -189,3 +197,50 @@ def test_duration_of_the_mission_file() -> None:
     assert with_duration(text, 60) == "[mission]\nduration_s = 60\nx = 1\n"
     with pytest.raises(FlightError):
         with_duration("[mission]\n", 60)
+
+
+LAKE = Area("lake", "water", ((-50, 10), (50, 10), (50, 99), (-50, 99)))
+
+
+def true_state(north_m: float) -> Any:
+    lat = -30.0 + north_m / M_PER_DEG
+    return SimpleNamespace(
+        get_type=lambda: "SIM_STATE",
+        lat_int=round(lat * 1e7),
+        lon_int=-510000000,
+    )
+
+
+def windy(make: Any, domain: str) -> RouteVehicle:
+    vehicle = make(domain, 0.0 if domain == "surface" else 20.0)
+    vehicle.environment = Environment(
+        (LAKE,), {"land": 2.0, "water": 5.0}, 90.0, leeway=0.04
+    )
+    vehicle._frame = LocalFrame(-30.0, -51.0)
+    return vehicle
+
+
+def test_wind_of_the_simulator_follows_the_place(make) -> None:
+    vehicle = windy(make, "aerial")
+    vehicle._handle(true_state(0.0), 100.0)
+    assert dict(vehicle.mav.parameters) == {
+        "SIM_WIND_DIR": 90.0,
+        "SIM_WIND_SPD": 2.0,
+    }
+    vehicle.mav.parameters.clear()
+    vehicle._handle(true_state(20.0), 100.1)  # too soon to look again
+    assert vehicle.mav.parameters == []
+    vehicle._handle(true_state(20.0), 100.5)
+    assert vehicle.mav.parameters == [("SIM_WIND_SPD", 5.0)]
+    vehicle.mav.parameters.clear()
+    vehicle._handle(true_state(21.0), 101.0)  # nothing changed
+    assert vehicle.mav.parameters == []
+    vehicle._handle(true_state(22.0), 111.0)  # told again after a while
+    assert len(vehicle.mav.parameters) == 2
+
+
+def test_boat_gets_the_push_of_the_wind_as_a_current(make) -> None:
+    vehicle = windy(make, "surface")
+    vehicle._handle(true_state(20.0), 100.0)
+    sent = dict(vehicle.mav.parameters)
+    assert sent == {"SIM_TIDE_DIR": 90.0, "SIM_TIDE_SPEED": 0.2}

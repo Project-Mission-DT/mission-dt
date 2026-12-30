@@ -339,6 +339,8 @@ class MavlinkAdapter:
                 v_north=m.vn,
                 v_up=-m.vd,
                 signals=self._true_signals(t_rx),
+                roll=m.roll,
+                pitch=m.pitch,
             ),
         )
 
